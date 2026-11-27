@@ -1,3 +1,0 @@
-[submodule "lib/axi"]
-	path = lib/axi
-	url = https://github.com/alexforencich/verilog-axi
