@@ -323,40 +323,6 @@ module RoCE_tx_engine_wrapper #(
     m_roce_qp_arb_bth_op_code == RC_SEND_LAST_IMD ||
     m_roce_qp_arb_bth_op_code == RC_SEND_ONLY_IMD ;
 
-    // Retransmission module output 
-    wire        m_roce_retrans_bth_valid;
-    wire        m_roce_retrans_bth_ready;
-    wire [7:0]  m_roce_retrans_bth_op_code;
-    wire [15:0] m_roce_retrans_bth_p_key  ;
-    wire [23:0] m_roce_retrans_bth_psn    ;
-    wire [23:0] m_roce_retrans_bth_dest_qp;
-    wire        m_roce_retrans_bth_ack_req;
-    wire [23:0] m_roce_retrans_bth_src_qp;;
-
-    wire        m_roce_retrans_reth_valid;
-    wire        m_roce_retrans_reth_ready;
-    wire [63:0] m_roce_retrans_reth_v_addr;
-    wire [31:0] m_roce_retrans_reth_r_key ;
-    wire [31:0] m_roce_retrans_reth_length;
-
-    wire        m_roce_retrans_immdh_valid;
-    wire        m_roce_retrans_immdh_ready;
-    wire [31:0] m_roce_retrans_immdh_data;
-
-    wire [15:0] m_roce_retrans_udp_src_port;
-    wire [15:0] m_roce_retrans_udp_dest_port;
-    wire [15:0] m_roce_retrans_udp_length  ;
-    wire [15:0] m_roce_retrans_udp_checksum;
-
-    wire [31:0] m_roce_retrans_ip_dest_ip;
-
-    wire [OUT_DATA_WIDTH-1 :0]     m_roce_retrans_payload_axis_tdata;
-    wire [OUT_KEEP_WIDTH-1 :0]     m_roce_retrans_payload_axis_tkeep;
-    wire                           m_roce_retrans_payload_axis_tvalid;
-    wire                           m_roce_retrans_payload_axis_tready;
-    wire                           m_roce_retrans_payload_axis_tlast;
-    wire                           m_roce_retrans_payload_axis_tuser;
-
     wire [N_QUEUE_PAIRS-1:0] stall_qp;
     wire [N_QUEUE_PAIRS-1:0] throttle_qp;
 
@@ -480,9 +446,7 @@ module RoCE_tx_engine_wrapper #(
             wire [31:0] roce_tx_eng_post_align_ip_src_ip;
             wire [31:0] roce_tx_eng_post_align_ip_dest_ip;
 
-            wire [ARB_HEADER_LENGTH*8-1:0] roce_arb_header_temp, roce_arb_header_reg_temp;
-            wire roce_arb_header_reg_temp_valid;
-            wire roce_arb_header_reg_temp_ready;
+            wire [ARB_HEADER_LENGTH*8-1:0] roce_arb_header_temp;
             wire roce_bth_hdr_t roce_arb_bth_temp;
             wire roce_reth_hdr_t roce_arb_reth_temp;
             wire roce_immd_hdr_t roce_arb_immdh_temp;
@@ -490,27 +454,9 @@ module RoCE_tx_engine_wrapper #(
             wire udp_hdr_t roce_arb_udp_temp;
 
 
-            wire         m_wr_req_data_gen_valid;
-            wire         m_wr_req_data_gen_ready;
-            wire         m_wr_req_data_gen_tx_type;
-            wire         m_wr_req_data_gen_is_immediate;
-            wire [31:0]  m_wr_req_data_gen_immediate_data;
-            wire [23:0]  m_wr_req_data_gen_loc_qp;
-            wire [63:0]  m_wr_req_data_gen_addr_offset;
-            wire [31:0]  m_wr_req_data_gen_dma_length;
-
-            wire [QP_CH_DATA_WIDTH-1:0] m_axis_data_gen_tdata;
-            wire [QP_CH_KEEP_WIDTH-1:0] m_axis_data_gen_tkeep;
-            wire  m_axis_data_gen_tvalid;
-            wire  m_axis_data_gen_tready;
-            wire  m_axis_data_gen_tlast;
-            wire  m_axis_data_gen_tuser;
-
-            wire stop_transfer;
-            wire en_retrans = 1'b1;
+            
 
             wire rst_tx_engine = cm_qp_valid && cm_qp_loc_qpn == (BASE_LOC_QPN+i) && cm_qp_req_type == REQ_OPEN_QP;
-            wire stop_data_gen = cm_qp_valid && cm_qp_loc_qpn == (BASE_LOC_QPN+i) && cm_qp_req_type == REQ_CLOSE_QP;
 
 
             RoCE_tx_queue #(
@@ -591,21 +537,6 @@ module RoCE_tx_engine_wrapper #(
 
                 .wr_error_qp_not_rts_out  (wr_error_qp_not_rts_out[i]),
                 .wr_error_loc_qpn_out     (wr_error_loc_qpn_out[i]),
-
-                // initialize module with qp parameteres (from CM)
-                .cm_qp_valid              (cm_qp_valid && cm_qp_loc_qpn == (BASE_LOC_QPN+i)),
-                .cm_qp_req_type           (cm_qp_req_type),
-                .cm_qp_dma_transfer_length(cm_qp_dma_transfer_length),
-                .cm_qp_rem_qpn            (cm_qp_rem_qpn),
-                .cm_qp_loc_qpn            (cm_qp_loc_qpn),
-                .cm_qp_rem_psn            (cm_qp_rem_psn),
-                .cm_qp_loc_psn            (cm_qp_loc_psn),
-                .cm_qp_r_key              (cm_qp_r_key),
-                .cm_qp_rem_addr           (cm_qp_rem_addr),
-                .cm_qp_rem_ip_addr        (cm_qp_rem_ip_addr),
-
-                .qp_is_immediate(qp_is_immediate),
-                .qp_tx_type     (qp_tx_type),
 
                 // request to qp state
                 .m_qp_context_req_valid(qp_context_arb_req_valid[i]),
@@ -1066,7 +997,25 @@ module RoCE_tx_engine_wrapper #(
 
             always @(posedge clk) begin
                 if (rst) begin
+                    monitor_loc_qpn_del      <= 24'd0;
 
+                    cm_qp_valid_roce_reg    <= 1'b0;
+                    cm_qp_req_type_roce_reg <= 3'd0;
+
+
+                    rx_roce_acks_aeth_valid_reg    <= 1'b0;
+                    rx_roce_acks_aeth_ready_reg    <= 1'b0;
+                    rx_roce_acks_aeth_psn_reg      <= 24'd0;
+                    rx_roce_acks_aeth_dest_qp_reg  <= 24'd0;
+                    rx_roce_acks_aeth_syndrome_reg <= 8'h0;
+
+                    m_roce_bth_valid_reg   <= 1'b0;
+                    m_roce_bth_op_code_reg <= 8'h0;
+                    m_roce_bth_psn_reg     <= 24'd0;
+                    m_roce_bth_src_qp_reg  <= 24'd0;
+
+                    m_roce_payload_axis_tvalid_reg <= 1'b0;
+                    m_roce_payload_axis_tlast_reg  <= 1'b0;
                 end else begin
 
                     monitor_loc_qpn_del      <= monitor_loc_qpn;
@@ -1109,6 +1058,7 @@ module RoCE_tx_engine_wrapper #(
                 .transfer_time_avg       (transfer_time_avg),
                 .transfer_time_moving_avg(transfer_time_moving_avg),
                 .transfer_time_inst      (transfer_time_inst),
+                .transfer_time_inst_valid(),
                 .latency_avg             (latency_avg),
                 .latency_moving_avg      (latency_moving_avg),
                 .latency_inst            (latency_inst),
@@ -1154,6 +1104,22 @@ module RoCE_tx_engine_wrapper #(
             assign latency_inst_valid = 1'b0;
         end
     endgenerate
+
+    // ports not used
+    assign m_eth_dest_mac = 'd0;
+    assign m_eth_src_mac = 'd0;
+    assign m_eth_type = 'd0;
+    assign m_ip_version = 'd0;
+    assign m_ip_ihl = 'd0;
+    assign m_ip_dscp = 'd0;
+    assign m_ip_ecn = 'd0;
+    assign m_ip_identification = 'd0;
+    assign m_ip_flags = 'd0;
+    assign m_ip_fragment_offset = 'd0;
+    assign m_ip_ttl = 'd0;
+    assign m_ip_protocol = 'd0;
+    assign m_ip_header_checksum = 'd0;
+    assign m_ip_source_ip = 'd0;
 
 
 

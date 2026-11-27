@@ -49,17 +49,17 @@ module RoCE_latency_eval #(
 
   localparam RAM_ADD_WIDTH = 12; // 4096 points
 
-  reg [N_PIPES-1:0] s_roce_rx_bth_valid_pipe;
-  reg [23:0] s_roce_rx_bth_psn_pipe       [N_PIPES-1:0];
-  reg [23:0] s_roce_rx_bth_dest_qp_pipe   [N_PIPES-1:0];
-  reg [23:0] s_roce_rx_aeth_syndrome_pipe [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [N_PIPES-1:0] s_roce_rx_bth_valid_pipe;
+  (* shreg_extract = "no" *) reg [23:0] s_roce_rx_bth_psn_pipe       [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [23:0] s_roce_rx_bth_dest_qp_pipe   [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [23:0] s_roce_rx_aeth_syndrome_pipe [N_PIPES-1:0];
 
-  reg [N_PIPES-1:0] s_roce_tx_bth_valid_pipe;
-  reg [ 7:0] s_roce_tx_bth_op_code_pipe [N_PIPES-1:0];
-  reg [23:0] s_roce_tx_bth_psn_pipe     [N_PIPES-1:0];
-  reg [23:0] s_roce_tx_bth_src_qp_pipe  [N_PIPES-1:0];
-  reg [N_PIPES-1:0] s_axis_tx_payload_valid_pipe;
-  reg [N_PIPES-1:0] s_axis_tx_payload_last_pipe;
+  (* shreg_extract = "no" *) reg [N_PIPES-1:0] s_roce_tx_bth_valid_pipe;
+  (* shreg_extract = "no" *) reg [ 7:0] s_roce_tx_bth_op_code_pipe [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [23:0] s_roce_tx_bth_psn_pipe     [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [23:0] s_roce_tx_bth_src_qp_pipe  [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [N_PIPES-1:0] s_axis_tx_payload_valid_pipe;
+  (* shreg_extract = "no" *) reg [N_PIPES-1:0] s_axis_tx_payload_last_pipe;
 
 
   reg start_d;

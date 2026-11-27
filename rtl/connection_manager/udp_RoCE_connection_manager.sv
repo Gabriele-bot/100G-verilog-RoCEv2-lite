@@ -535,8 +535,8 @@ module udp_RoCE_connection_manager #(
                                         // Try to close a QP that is not in the suitable range
                                         // Swap loc with rem
                                         qp_info_loc_r_key_next     = 32'd0;
-                                        qp_info_loc_qpn_next       = 24'h0F_BEEF;
-                                        qp_info_loc_psn_next       = 24'h0D_0D0D;
+                                        qp_info_loc_qpn_next       = 24'hDE_CAFE;
+                                        qp_info_loc_psn_next       = 24'h0F_0E0D;
                                         qp_info_loc_ip_addr_next   = cfg_loc_ip_addr;
                                         qp_info_loc_base_addr_next = 64'd0;
 

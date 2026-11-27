@@ -199,9 +199,6 @@ module RoCE_rtr_read_module #(
     // Total size
     localparam HEADER_MEMORY_SIZE   = RAM_UDP_LEN_OFFSET + 16; // in bits
 
-
-    localparam QP_MEMORY_SIZE = 2**(BUFFER_ADDR_WIDTH)/MAX_QPS;
-
     localparam AXI_MAX_BURST_LEN_COMP = 4096/(DATA_WIDTH/8);
     localparam AXI_MAX_BURST_LEN = 256 <= AXI_MAX_BURST_LEN_COMP ? 256 : AXI_MAX_BURST_LEN_COMP;
     localparam BURST_SIZE = AXI_MAX_BURST_LEN * 8;
@@ -275,53 +272,53 @@ module RoCE_rtr_read_module #(
     reg  [ 15:0] udp_length_next, udp_length_reg;
     reg  [ 31:0] ip_dest_ip_next, ip_dest_ip_reg;
 
-    reg [31:0] cached_dest_ip_reg [MAX_QPS-1:0];
-    reg [23:0] cached_rem_qpn_reg [MAX_QPS-1:0];
-    reg [31:0] cached_r_key_reg   [MAX_QPS-1:0];
+    reg [31:0] cached_dest_ip_reg [2**MAX_QPS-1:0];
+    reg [23:0] cached_rem_qpn_reg [2**MAX_QPS-1:0];
+    reg [31:0] cached_r_key_reg   [2**MAX_QPS-1:0];
 
     reg s_roce_rx_aeth_ready_reg;
     reg s_roce_rx_cnp_ready_reg;
 
     reg transmission_complete_reg, transmission_complete_next;
 
-    reg [31:0] timeout_counter     [MAX_QPS - 1 : 0];
-    reg [31:0]         timeout_ctr_dec_reg      [MAX_QPS - 1 : 0]; // pre-computed (timeout_counter[i] - MAX_QPS)
-    reg [MAX_QPS-1:0] timeout_ctr_near_zero_reg; // pre-computed (timeout_counter[i] < 2*MAX_QPS), one bit per QP
-    reg [31:0]         rnr_ctr_dec_reg          [MAX_QPS - 1 : 0]; // pre-computed (rnr_counter_reg[i] - MAX_QPS)
-    reg [MAX_QPS-1:0] rnr_ctr_near_zero_reg; // pre-computed (rnr_counter_reg[i] < 2*MAX_QPS), one bit per QP
-    reg [31:0] rnr_counter_reg [MAX_QPS - 1 : 0] = '{default:0};
-    reg [MAX_QPS_WIDTH-1:0] round_robin_qpn_timeout_reg;
-    reg [MAX_QPS-1:0] qp_transmission_complete_reg, qp_transmission_complete_next;
-    reg [MAX_QPS-1:0] qp_timed_out_reg;
-    reg [MAX_QPS-1:0] qp_psn_error_reg;
-    reg [MAX_QPS-1:0] qp_rnr_wait_reg;
-    reg [MAX_QPS-1:0] qp_rnr_wait_done_reg;
-    reg [MAX_QPS-1:0] qp_error_reg;
-    reg [MAX_QPS-1:0] qp_closed_reg, qp_closed_next;
-    reg [MAX_QPS-1:0] qp_started_retrans_reg, qp_started_retrans_next;
-    reg [MAX_QPS-1:0] qp_started_rnr_retrans_reg, qp_started_rnr_retrans_next;
+    reg [31:0]                 timeout_counter     [2**MAX_QPS_WIDTH - 1 : 0];
+    reg [31:0]                 timeout_ctr_dec_reg      [2**MAX_QPS_WIDTH - 1 : 0]; // pre-computed (timeout_counter[i] - 2**MAX_QPS_WIDTH)
+    reg [2**MAX_QPS_WIDTH-1:0] timeout_ctr_near_zero_reg; // pre-computed (timeout_counter[i] < 2*(2**MAX_QPS_WIDTH), one bit per QP
+    reg [31:0]                 rnr_ctr_dec_reg          [2**MAX_QPS_WIDTH - 1 : 0]; // pre-computed (rnr_counter_reg[i] - 2**MAX_QPS_WIDTH)
+    reg [2**MAX_QPS_WIDTH-1:0] rnr_ctr_near_zero_reg; // pre-computed (rnr_counter_reg[i] < 2*(2**MAX_QPS_WIDTH)), one bit per QP
+    reg [31:0]                 rnr_counter_reg [2**MAX_QPS_WIDTH - 1 : 0] = '{default:0};
+    reg [MAX_QPS_WIDTH-1:0]    round_robin_qpn_timeout_reg;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_transmission_complete_reg, qp_transmission_complete_next;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_timed_out_reg;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_psn_error_reg;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_rnr_wait_reg;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_rnr_wait_done_reg;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_error_reg;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_closed_reg, qp_closed_next;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_started_retrans_reg, qp_started_retrans_next;
+    reg [2**MAX_QPS_WIDTH-1:0] qp_started_rnr_retrans_reg, qp_started_rnr_retrans_next;
 
-    reg [24-1:0]  psn_nak_reg [MAX_QPS-1:0];
+    reg [24-1:0]  psn_nak_reg [2**MAX_QPS_WIDTH-1:0];
 
-    reg [2:0] retry_counter_reg     [MAX_QPS-1:0];
-    reg [2:0] rnr_retry_counter_reg [MAX_QPS-1:0];
-    reg [2:0] retry_counter_next     [MAX_QPS-1:0];
-    reg [2:0] rnr_retry_counter_next [MAX_QPS-1:0];
+    reg [2:0] retry_counter_reg      [2**MAX_QPS_WIDTH-1:0];
+    reg [2:0] rnr_retry_counter_reg  [2**MAX_QPS_WIDTH-1:0];
+    reg [2:0] retry_counter_next     [2**MAX_QPS_WIDTH-1:0];
+    reg [2:0] rnr_retry_counter_next [2**MAX_QPS_WIDTH-1:0];
 
-    reg [23:0] retry_psn_mark_reg     [MAX_QPS-1:0];
-    reg [23:0] retry_psn_mark_next    [MAX_QPS-1:0];
+    reg [23:0] retry_psn_mark_reg     [2**MAX_QPS_WIDTH-1:0];
+    reg [23:0] retry_psn_mark_next    [2**MAX_QPS_WIDTH-1:0];
 
-    reg [23:0] rnr_retry_psn_mark_reg  [MAX_QPS-1:0];
-    reg [23:0] rnr_retry_psn_mark_next [MAX_QPS-1:0];
+    reg [23:0] rnr_retry_psn_mark_reg  [2**MAX_QPS_WIDTH-1:0];
+    reg [23:0] rnr_retry_psn_mark_next [2**MAX_QPS_WIDTH-1:0];
 
-    reg [31:0] total_retry_counter_reg      [MAX_QPS-1:0];
-    reg [31:0] total_retry_counter_next     [MAX_QPS-1:0];
-    reg [31:0] total_rnr_retry_counter_reg  [MAX_QPS-1:0];
-    reg [31:0] total_rnr_retry_counter_next [MAX_QPS-1:0];
-    reg [31:0] total_psn_seq_errors_next    [MAX_QPS-1:0];
-    reg [31:0] total_psn_seq_errors_reg     [MAX_QPS-1:0];
-    reg [31:0] total_timeout_errors_next    [MAX_QPS-1:0];
-    reg [31:0] total_timeout_errors_reg     [MAX_QPS-1:0];
+    reg [31:0] total_retry_counter_reg      [2**MAX_QPS_WIDTH-1:0];
+    reg [31:0] total_retry_counter_next     [2**MAX_QPS_WIDTH-1:0];
+    reg [31:0] total_rnr_retry_counter_reg  [2**MAX_QPS_WIDTH-1:0];
+    reg [31:0] total_rnr_retry_counter_next [2**MAX_QPS_WIDTH-1:0];
+    reg [31:0] total_psn_seq_errors_next    [2**MAX_QPS_WIDTH-1:0];
+    reg [31:0] total_psn_seq_errors_reg     [2**MAX_QPS_WIDTH-1:0];
+    reg [31:0] total_timeout_errors_next    [2**MAX_QPS_WIDTH-1:0];
+    reg [31:0] total_timeout_errors_reg     [2**MAX_QPS_WIDTH-1:0];
 
     reg m_qp_close_valid_reg, m_qp_close_valid_next;
     reg [23:0] m_qp_close_loc_qpn_reg, m_qp_close_loc_qpn_next;
@@ -373,51 +370,56 @@ module RoCE_rtr_read_module #(
 
     // DCQCN_STUFF
     localparam  PACKET_COST = 1023;
-    reg [11:0] credit_next    [MAX_QPS-1:0];
-    reg [11:0] credit_reg     [MAX_QPS-1:0];
+    reg [11:0] credit_next    [2**MAX_QPS_WIDTH-1:0];
+    reg [11:0] credit_reg     [2**MAX_QPS_WIDTH-1:0];
 
-    wire [10:0]  rate_lim     [MAX_QPS-1:0];
-    reg  [10:0]  rate_lim_reg [MAX_QPS-1:0];
+    wire [10:0]  rate_lim     [2**MAX_QPS_WIDTH-1:0];
+    reg  [10:0]  rate_lim_reg [2**MAX_QPS_WIDTH-1:0];
 
     reg rx_cnp_reg;
     reg [23:0] rx_cnp_qpn_reg;
 
     generate
-        for (genvar i = 0; i < MAX_QPS; i++) begin : gen_dcqcn
+        for (genvar i = 0; i < 2**MAX_QPS_WIDTH; i++) begin : gen_dcqcn
+            if (i < MAX_QPS) begin
+                wire rx_cnp = rx_cnp_reg && rx_cnp_qpn_reg == (i + BASE_LOC_QPN);
 
-            wire rx_cnp = rx_cnp_reg && rx_cnp_qpn_reg == (i + BASE_LOC_QPN);
+                if (EN_DCQCN_LOGIC) begin
+                    RoCE_dcqcn RoCE_dcqcn_instance (
+                        .clk(clk),
+                        .rst(rst),
 
-            if (EN_DCQCN_LOGIC) begin
-                RoCE_dcqcn RoCE_dcqcn_instance (
-                    .clk(clk),
-                    .rst(rst),
-                    .rx_cnp(rx_cnp),
-                    .rate_lim(rate_lim[i]),
+                        .rx_cnp  (rx_cnp),
+                        .rate_lim(rate_lim[i]),
 
-                    .par_alpha_g          (dcqcn_par_g), // correspond to 1019 DcQcnDceAlphaG mlnx value
-                    .par_alpha_min        (dcqcn_alpha_min),
-                    .par_alpha_update_time(dcqcn_alpha_upd_time),
+                        .par_alpha_g          (dcqcn_par_g), // correspond to 1019 DcQcnDceAlphaG mlnx value
+                        .par_alpha_min        (dcqcn_alpha_min),
+                        .par_alpha_update_time(dcqcn_alpha_upd_time),
 
-                    .par_rate_decr_min(dcqcn_rate_decr_min),
-                    .par_rate_min     (dcqcn_rate_min),
+                        .par_rate_decr_min(dcqcn_rate_decr_min),
+                        .par_rate_min     (dcqcn_rate_min),
 
-                    .par_rate_update_time(dcqcn_upd_time),
-                    .par_rate_ai_time    (dcqcn_rate_ai_time),
-                    .par_rate_hai_time   (dcqcn_rate_hai_time),
-                    .par_rate_incr_ai    (dcqcn_rate_incr_ai),
-                    .par_rate_incr_hai   (dcqcn_rate_incr_hai)
-                );
+                        .par_rate_update_time(dcqcn_upd_time),
+                        .par_rate_ai_time    (dcqcn_rate_ai_time),
+                        .par_rate_hai_time   (dcqcn_rate_hai_time),
+                        .par_rate_incr_ai    (dcqcn_rate_incr_ai),
+                        .par_rate_incr_hai   (dcqcn_rate_incr_hai)
+                    );
 
-                always @(posedge clk) begin
-                    rate_lim_reg[i] <= rate_lim[i];
+                    always @(posedge clk) begin
+                        rate_lim_reg[i] <= rate_lim[i];
+                    end
+
+                end else begin
+                    always @(posedge clk) begin
+                        rate_lim_reg[i] <= 11'h3ff;
+                    end
                 end
-
             end else begin
                 always @(posedge clk) begin
                     rate_lim_reg[i] <= 11'h3ff;
                 end
             end
-
         end
     endgenerate
 
@@ -496,6 +498,7 @@ module RoCE_rtr_read_module #(
         qp_started_retrans_next = qp_started_retrans_reg;
         qp_started_rnr_retrans_next = qp_started_rnr_retrans_reg;
 
+        // TODO add if in case of monitor loc qpn out of range
         if (round_robin_qpn_reg == (monitor_qpn-BASE_LOC_QPN)) begin
             n_retransmit_triggers_next = total_retry_counter_reg[round_robin_qpn_reg];
             n_rnr_retransmit_triggers_next = total_rnr_retry_counter_reg[round_robin_qpn_reg];
@@ -590,6 +593,11 @@ module RoCE_rtr_read_module #(
                 if (!m_rd_table_we_reg) begin
                     // TODO use wait 1 clock cycle state
                     m_rd_table_we_next = 1'b1;
+                    m_rd_table_qpn_next = round_robin_qpn_reg;
+                    state_next = STATE_UPDATE_RD_TABLE;
+                    // check if we still need to udpate the rd pointer due to timeouts, psn seq errors or rnr done 
+                    //(but this should not happen as this state is accessed only if one of those previous signals are asserted, they shouldn't go down in 1 clock cyle
+                    // ACK of the selected QP must arrive exactly in this clock cycle, very unlikely, but still good to have a way out of this) 
                     if (qp_timed_out_reg[round_robin_qpn_reg]) begin
                         // timeout
                         total_timeout_errors_next[round_robin_qpn_reg] = total_timeout_errors_reg[round_robin_qpn_reg] + 1;
@@ -615,12 +623,22 @@ module RoCE_rtr_read_module #(
                         m_rd_table_psn_next = psn_nak_reg[round_robin_qpn_reg] - 1;
                         qp_started_retrans_next[round_robin_qpn_reg] = 1'b1;
                         qp_started_rnr_retrans_next[round_robin_qpn_reg] = 1'b1;
-                    end
-                    m_rd_table_qpn_next = round_robin_qpn_reg;
+                    end else begin
+                        m_rd_table_we_next = 1'b0;
+                        qp_started_retrans_next[round_robin_qpn_reg] = 1'b0;
+                        qp_started_rnr_retrans_next[round_robin_qpn_reg] = 1'b0;
+                        // all good, read the tables
+                        s_rd_table_re_next  = 1'b1;
+                        s_wr_table_re_next  = 1'b1;
+                        s_cpl_table_re_next = 1'b1;
 
-                    state_next = STATE_UPDATE_RD_TABLE;
+                        s_rd_table_qpn_next  = round_robin_qpn_reg;
+                        s_wr_table_qpn_next  = round_robin_qpn_reg;
+                        s_cpl_table_qpn_next = round_robin_qpn_reg;
+
+                        state_next = STATE_FETCH_TABLES;
+                    end    
                 end else begin // wait 1 clk
-
                     s_rd_table_re_next  = 1'b1;
                     s_wr_table_re_next  = 1'b1;
                     s_cpl_table_re_next = 1'b1;
@@ -888,11 +906,11 @@ module RoCE_rtr_read_module #(
     */
     always @(posedge clk) begin : timeout_ctr_precompute
         int pre_i;
-        for (pre_i = 0; pre_i < MAX_QPS; pre_i = pre_i + 1) begin
-            timeout_ctr_dec_reg[pre_i]         <= timeout_counter[pre_i]  - MAX_QPS;
-            timeout_ctr_near_zero_reg[pre_i]   <= (timeout_counter[pre_i]  < 2*MAX_QPS);
-            rnr_ctr_dec_reg[pre_i]             <= rnr_counter_reg[pre_i]  - MAX_QPS;
-            rnr_ctr_near_zero_reg[pre_i]       <= (rnr_counter_reg[pre_i]  < 2*MAX_QPS);
+        for (pre_i = 0; pre_i < 2**MAX_QPS_WIDTH; pre_i = pre_i + 1) begin
+            timeout_ctr_dec_reg[pre_i]         <= timeout_counter[pre_i]  - 2**MAX_QPS_WIDTH;
+            timeout_ctr_near_zero_reg[pre_i]   <= (timeout_counter[pre_i]  < 2*2**MAX_QPS_WIDTH);
+            rnr_ctr_dec_reg[pre_i]             <= rnr_counter_reg[pre_i]  - 2**MAX_QPS_WIDTH;
+            rnr_ctr_near_zero_reg[pre_i]       <= (rnr_counter_reg[pre_i]  < 2*2**MAX_QPS_WIDTH);
         end
     end
 
@@ -1350,7 +1368,7 @@ module RoCE_rtr_read_module #(
     assign ip_source_ip       = loc_ip_addr;
 
     assign udp_length      = udp_length_reg;
-    assign udp_checksum    =   16'd0;
+    assign udp_checksum    = 16'd0;
     assign udp_source_port = 16'd0;
     assign udp_dest_port   = ROCE_UDP_PORT;
 
@@ -1601,7 +1619,7 @@ module RoCE_rtr_read_module #(
     assign s_roce_rx_aeth_ready = s_roce_rx_aeth_ready_reg;
     assign s_roce_rx_cnp_ready  = EN_DCQCN_LOGIC ? s_roce_rx_cnp_ready_reg : 1'b1;
 
-    assign m_qp_close_valid = m_qp_close_valid_reg;
+    assign m_qp_close_valid   = m_qp_close_valid_reg;
     assign m_qp_close_loc_qpn = m_qp_close_loc_qpn_reg;
     assign m_qp_close_rem_psn = 0;
 

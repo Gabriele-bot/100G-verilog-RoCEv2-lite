@@ -22,7 +22,7 @@ module RoCE_stack_wrapper #(
     parameter EN_DCQCN_LOGIC                   = 1,
     // Register to achieve better timings, enable them if you want to trade some flops with better timings
     parameter ENABLE_TIMING_OUT_OPT_REGS       = 0,
-    parameter CONST_PMTU_4096 = 0
+    parameter CONST_PMTU_4096                  = 0
 ) (
     input wire clk_stack,
     input wire rst_stack,
@@ -1570,7 +1570,7 @@ module RoCE_stack_wrapper #(
 
 
             axis_async_fifo #(
-                .DEPTH       (N_QUEUE_PAIRS),
+                .DEPTH       (2),
                 .DATA_WIDTH  ((3+3+1)*8), // QPN PSN SYNDROME
                 .KEEP_ENABLE (0),
                 .ID_ENABLE   (0),
@@ -1715,7 +1715,7 @@ module RoCE_stack_wrapper #(
                 .m_axis_tuser ()
             );
 
-        axis_async_fifo #(
+            axis_async_fifo #(
                 .DEPTH       (2),
                 .DATA_WIDTH  (24),
                 .KEEP_ENABLE (0),
@@ -1877,8 +1877,16 @@ module RoCE_stack_wrapper #(
         .cm_qp_rem_ip_addr    (cm_qp_rem_ip_addr_roce),
         .cm_qp_rem_addr       (cm_qp_rem_addr_roce),
         //open status
-        .cm_qp_status_valid(cm_qp_status_valid_roce),
-        .cm_qp_status(cm_qp_status_roce),
+        .cm_qp_status_valid      (cm_qp_status_valid_roce),
+        .cm_qp_status            (cm_qp_status_roce),
+        .cm_qp_status_state      (),
+        .cm_qp_status_r_key      (),
+        .cm_qp_status_rem_qpn    (),
+        .cm_qp_status_loc_qpn    (),
+        .cm_qp_status_rem_psn    (),
+        .cm_qp_status_loc_psn    (),
+        .cm_qp_status_rem_ip_addr(),
+        .cm_qp_status_rem_addr   (),
         //next available qp int
         .m_cm_next_qp_available_valid(m_cm_next_qp_available_valid_cdc),
         .m_cm_next_qp_available_ready(m_cm_next_qp_available_ready_cdc),
@@ -1930,8 +1938,8 @@ module RoCE_stack_wrapper #(
         .s_roce_rx_aeth_syndrome (rx_roce_aeth_qp_state_syndrome),
 
         .last_acked_psn (),
-        .stop_transfer  (),
-        .pmtu           (pmtu_cdc)
+        .last_nacked_psn (),
+        .stop_transfer  ()
     );
 
 
@@ -2181,62 +2189,24 @@ module RoCE_stack_wrapper #(
         for (i = 0; i< N_ROCE_TX_ENGINES; i++)begin
             // one fifo async for each TX engine (only for ACKs and CNP)
 
-            axis_async_fifo #(
-                .DEPTH       (N_QUEUE_PAIRS/N_ROCE_TX_ENGINES > 2 ? N_QUEUE_PAIRS/N_ROCE_TX_ENGINES : 2),
-                .DATA_WIDTH  ((3+3+1)*8), // QPN PSN SYNDROME
-                .KEEP_ENABLE (0),
-                .ID_ENABLE   (0),
-                .DEST_ENABLE (0),
-                .USER_ENABLE (0),
-                .LAST_ENABLE (0),
-                .RAM_PIPELINE(CLOCK_PERIOD < 3 ? 1 : 0) // roce stack freq greater than 333 MHz
-            ) rx_roce_aeth_axis_async_fifo (
-                .s_clk(clk_stack),
-                .s_rst(rst_stack),
-
-                .s_axis_tdata ({rx_roce_aeth_dest_qp, rx_roce_aeth_psn, rx_roce_aeth_syndrome}),
-                .s_axis_tkeep (0),
-                .s_axis_tvalid(rx_roce_aeth_valid && s_selector_aeth_tx_eng[i]),
-                .s_axis_tready(rx_roce_aeth_fifo_tx_eng_ready[i]),
-                .s_axis_tlast (0),
-                .s_axis_tid   (0),
-                .s_axis_tdest (0),
-                .s_axis_tuser (0),
-
-                .m_clk(clk_roce_eng),
-                .m_rst(rst_roce_eng),
-
-                // AXI output
-                .m_axis_tdata ({rx_roce_aeth_tx_eng_dest_qp[i], rx_roce_aeth_tx_eng_psn[i], rx_roce_aeth_tx_eng_syndrome[i]}),
-                .m_axis_tkeep (),
-                .m_axis_tvalid(rx_roce_aeth_tx_eng_valid[i]),
-                .m_axis_tready(rx_roce_aeth_tx_eng_ready[i]),
-                .m_axis_tlast (),
-                .m_axis_tid   (),
-                .m_axis_tdest (),
-                .m_axis_tuser ()
-            );
-
-
-            if (EN_DCQCN_LOGIC) begin
+            if (ASYNC_OUTPUT) begin
                 axis_async_fifo #(
                     .DEPTH       (N_QUEUE_PAIRS/N_ROCE_TX_ENGINES > 2 ? N_QUEUE_PAIRS/N_ROCE_TX_ENGINES : 2),
-                    .DATA_WIDTH  ((3)*8), // QPN
+                    .DATA_WIDTH  ((3+3+1)*8), // QPN PSN SYNDROME
                     .KEEP_ENABLE (0),
                     .ID_ENABLE   (0),
                     .DEST_ENABLE (0),
                     .USER_ENABLE (0),
                     .LAST_ENABLE (0),
                     .RAM_PIPELINE(CLOCK_PERIOD < 3 ? 1 : 0) // roce stack freq greater than 333 MHz
-                ) rx_roce_cnp_axis_async_fifo (
+                ) rx_roce_aeth_axis_async_fifo (
                     .s_clk(clk_stack),
                     .s_rst(rst_stack),
 
-                    .s_axis_tdata (rx_roce_cnp_dest_qp),
+                    .s_axis_tdata ({rx_roce_aeth_dest_qp, rx_roce_aeth_psn, rx_roce_aeth_syndrome}),
                     .s_axis_tkeep (0),
-                    .s_axis_tvalid(rx_roce_cnp_valid && s_selector_cnp_tx_eng[i]),
-                    // packets should never fill the fifo, but if it really happens they will be dropped
-                    .s_axis_tready(),
+                    .s_axis_tvalid(rx_roce_aeth_valid && s_selector_aeth_tx_eng[i]),
+                    .s_axis_tready(rx_roce_aeth_fifo_tx_eng_ready[i]),
                     .s_axis_tlast (0),
                     .s_axis_tid   (0),
                     .s_axis_tdest (0),
@@ -2246,21 +2216,133 @@ module RoCE_stack_wrapper #(
                     .m_rst(rst_roce_eng),
 
                     // AXI output
-                    .m_axis_tdata (rx_roce_cnp_tx_eng_dest_qp[i]),
+                    .m_axis_tdata ({rx_roce_aeth_tx_eng_dest_qp[i], rx_roce_aeth_tx_eng_psn[i], rx_roce_aeth_tx_eng_syndrome[i]}),
                     .m_axis_tkeep (),
-                    .m_axis_tvalid(rx_roce_cnp_tx_eng_valid[i]),
-                    .m_axis_tready(rx_roce_cnp_tx_eng_ready[i]),
+                    .m_axis_tvalid(rx_roce_aeth_tx_eng_valid[i]),
+                    .m_axis_tready(rx_roce_aeth_tx_eng_ready[i]),
                     .m_axis_tlast (),
                     .m_axis_tid   (),
                     .m_axis_tdest (),
                     .m_axis_tuser ()
                 );
+
+
+                if (EN_DCQCN_LOGIC) begin
+                    axis_async_fifo #(
+                        .DEPTH       (N_QUEUE_PAIRS/N_ROCE_TX_ENGINES > 2 ? N_QUEUE_PAIRS/N_ROCE_TX_ENGINES : 2),
+                        .DATA_WIDTH  ((3)*8), // QPN
+                        .KEEP_ENABLE (0),
+                        .ID_ENABLE   (0),
+                        .DEST_ENABLE (0),
+                        .USER_ENABLE (0),
+                        .LAST_ENABLE (0),
+                        .RAM_PIPELINE(CLOCK_PERIOD < 3 ? 1 : 0) // roce stack freq greater than 333 MHz
+                    ) rx_roce_cnp_axis_async_fifo (
+                        .s_clk(clk_stack),
+                        .s_rst(rst_stack),
+
+                        .s_axis_tdata (rx_roce_cnp_dest_qp),
+                        .s_axis_tkeep (0),
+                        .s_axis_tvalid(rx_roce_cnp_valid && s_selector_cnp_tx_eng[i]),
+                        // packets should never fill the fifo, but if it really happens they will be dropped
+                        .s_axis_tready(),
+                        .s_axis_tlast (0),
+                        .s_axis_tid   (0),
+                        .s_axis_tdest (0),
+                        .s_axis_tuser (0),
+
+                        .m_clk(clk_roce_eng),
+                        .m_rst(rst_roce_eng),
+
+                        // AXI output
+                        .m_axis_tdata (rx_roce_cnp_tx_eng_dest_qp[i]),
+                        .m_axis_tkeep (),
+                        .m_axis_tvalid(rx_roce_cnp_tx_eng_valid[i]),
+                        .m_axis_tready(rx_roce_cnp_tx_eng_ready[i]),
+                        .m_axis_tlast (),
+                        .m_axis_tid   (),
+                        .m_axis_tdest (),
+                        .m_axis_tuser ()
+                    );
+                end else begin
+                    assign rx_roce_cnp_tx_eng_valid[i]   = 1'b0;
+                    assign rx_roce_cnp_tx_eng_dest_qp[i] = 24'd256 + i;
+                end
             end else begin
-                assign rx_roce_cnp_tx_eng_valid[i]   = 1'b0;
-                assign rx_roce_cnp_tx_eng_dest_qp[i] = 24'd256 + i;
+                axis_fifo #(
+                    .DEPTH       (N_QUEUE_PAIRS/N_ROCE_TX_ENGINES > 2 ? N_QUEUE_PAIRS/N_ROCE_TX_ENGINES : 2),
+                    .DATA_WIDTH  ((3+3+1)*8), // QPN PSN SYNDROME
+                    .KEEP_ENABLE (0),
+                    .ID_ENABLE   (0),
+                    .DEST_ENABLE (0),
+                    .USER_ENABLE (0),
+                    .LAST_ENABLE (0),
+                    .RAM_PIPELINE(CLOCK_PERIOD < 3 ? 1 : 0) // roce stack freq greater than 333 MHz
+                ) rx_roce_aeth_axis_fifo (
+                    .clk(clk_roce_eng),
+                    .rst(rst_roce_eng),
+
+                    .s_axis_tdata ({rx_roce_aeth_dest_qp, rx_roce_aeth_psn, rx_roce_aeth_syndrome}),
+                    .s_axis_tkeep (0),
+                    .s_axis_tvalid(rx_roce_aeth_valid && s_selector_aeth_tx_eng[i]),
+                    .s_axis_tready(rx_roce_aeth_fifo_tx_eng_ready[i]),
+                    .s_axis_tlast (0),
+                    .s_axis_tid   (0),
+                    .s_axis_tdest (0),
+                    .s_axis_tuser (0),
+
+                    // AXI output
+                    .m_axis_tdata ({rx_roce_aeth_tx_eng_dest_qp[i], rx_roce_aeth_tx_eng_psn[i], rx_roce_aeth_tx_eng_syndrome[i]}),
+                    .m_axis_tkeep (),
+                    .m_axis_tvalid(rx_roce_aeth_tx_eng_valid[i]),
+                    .m_axis_tready(rx_roce_aeth_tx_eng_ready[i]),
+                    .m_axis_tlast (),
+                    .m_axis_tid   (),
+                    .m_axis_tdest (),
+                    .m_axis_tuser ()
+                );
+
+
+                if (EN_DCQCN_LOGIC) begin
+                    axis_fifo #(
+                        .DEPTH       (N_QUEUE_PAIRS/N_ROCE_TX_ENGINES > 2 ? N_QUEUE_PAIRS/N_ROCE_TX_ENGINES : 2),
+                        .DATA_WIDTH  ((3)*8), // QPN
+                        .KEEP_ENABLE (0),
+                        .ID_ENABLE   (0),
+                        .DEST_ENABLE (0),
+                        .USER_ENABLE (0),
+                        .LAST_ENABLE (0),
+                        .RAM_PIPELINE(CLOCK_PERIOD < 3 ? 1 : 0) // roce stack freq greater than 333 MHz
+                    ) rx_roce_cnp_axis_fifo (
+                        .clk(clk_roce_eng),
+                        .rst(rst_roce_eng),
+
+                        .s_axis_tdata (rx_roce_cnp_dest_qp),
+                        .s_axis_tkeep (0),
+                        .s_axis_tvalid(rx_roce_cnp_valid && s_selector_cnp_tx_eng[i]),
+                        // packets should never fill the fifo, but if it really happens they will be dropped
+                        .s_axis_tready(),
+                        .s_axis_tlast (0),
+                        .s_axis_tid   (0),
+                        .s_axis_tdest (0),
+                        .s_axis_tuser (0),
+
+                        // AXI output
+                        .m_axis_tdata (rx_roce_cnp_tx_eng_dest_qp[i]),
+                        .m_axis_tkeep (),
+                        .m_axis_tvalid(rx_roce_cnp_tx_eng_valid[i]),
+                        .m_axis_tready(rx_roce_cnp_tx_eng_ready[i]),
+                        .m_axis_tlast (),
+                        .m_axis_tid   (),
+                        .m_axis_tdest (),
+                        .m_axis_tuser ()
+                    );
+                end else begin
+                    assign rx_roce_cnp_tx_eng_valid[i]   = 1'b0;
+                    assign rx_roce_cnp_tx_eng_dest_qp[i] = 24'd256 + i;
+                end
             end
-
-
+            
             assign rx_roce_cnp_fifo_tx_eng_ready[i] = 1'b1;
 
             /*
@@ -2337,8 +2419,6 @@ module RoCE_stack_wrapper #(
             wire                             m_roce_retrans_payload_axis_tready;
             wire                             m_roce_retrans_payload_axis_tlast;
             wire                             m_roce_retrans_payload_axis_tuser;
-
-
 
             // RoCE TX engine wrapper inst
             RoCE_tx_engine_wrapper #(
@@ -2917,11 +2997,14 @@ module RoCE_stack_wrapper #(
                 .data_in           (latency_inst_pipes[3]),
                 .trigger_read_mem  (lat_histo_trgg_readout),
                 .histo_dout_valid  (lat_histo_valid),
-                .histo_index_out   (lat_histo_index),
-                .histo_dout        (lat_histo_counts),
+                .histo_index_out   (lat_histo_index[$clog2(HISTO_DEPTH)-1:0]),
+                .histo_dout        (lat_histo_counts[HISTO_DATA_WIDTH-1:0]),
                 .rst_done          (lat_histo_rst_done),
                 .histo_overflow    (lat_histo_ovflw)
             );
+
+            assign lat_histo_index[31:$clog2(HISTO_DEPTH)] = 'd0;
+            assign lat_histo_counts[31:HISTO_DATA_WIDTH]   = 'd0;
 
             histogrammer #(
                 .BRAM_SIZE       (HISTO_DEPTH),
@@ -2935,11 +3018,15 @@ module RoCE_stack_wrapper #(
                 .data_in           (adj_ack_time_inst_pipes[3]),
                 .trigger_read_mem  (adj_ack_histo_trgg_readout),
                 .histo_dout_valid  (adj_ack_histo_valid),
-                .histo_index_out   (adj_ack_histo_index),
-                .histo_dout        (adj_ack_histo_counts),
+                .histo_index_out   (adj_ack_histo_index[$clog2(HISTO_DEPTH)-1:0]),
+                .histo_dout        (adj_ack_histo_counts[HISTO_DATA_WIDTH-1:0]),
                 .rst_done          (adj_ack_histo_rst_done),
                 .histo_overflow    (adj_ack_histo_ovflw)
             );
+
+            assign adj_ack_histo_index[31:$clog2(HISTO_DEPTH)] = 'd0;
+            assign adj_ack_histo_counts[31:HISTO_DATA_WIDTH]   = 'd0;
+            
         end else begin
             assign  lat_histo_index  = 0;
             assign  lat_histo_valid  = 0;

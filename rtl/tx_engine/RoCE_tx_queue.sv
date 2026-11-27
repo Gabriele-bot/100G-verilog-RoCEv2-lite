@@ -89,20 +89,6 @@ module RoCE_tx_queue #(
     output wire        wr_error_qp_not_rts_out,
     output wire [23:0] wr_error_loc_qpn_out,
 
-    // CM signals
-    input wire        cm_qp_valid,
-
-    input wire [2 :0] cm_qp_req_type,
-    input wire [31:0] cm_qp_dma_transfer_length,
-    input wire [23:0] cm_qp_rem_qpn,
-    input wire [23:0] cm_qp_loc_qpn,
-    input wire [23:0] cm_qp_rem_psn,
-    input wire [23:0] cm_qp_loc_psn,
-    input wire [31:0] cm_qp_r_key,
-    input wire [63:0] cm_qp_rem_addr,
-    input wire [31:0] cm_qp_rem_ip_addr,
-    input wire        qp_is_immediate,
-    input wire        qp_tx_type,
     // QP state request
     output wire        m_qp_context_req_valid,
     input  wire        m_qp_context_req_ready,
@@ -132,13 +118,6 @@ module RoCE_tx_queue #(
 );
 
     import RoCE_params::*; // Imports RoCE parameters
-
-    // compute rate limit
-    localparam real RAW_RATE    = 1/CLOCK_PERIOD * DATA_WIDTH; // in Gbps
-    localparam [7:0] RATE_NUM   = TARGET_RATE / RAW_RATE * 255;
-    localparam [7:0] RATE_DENOM = 8'd255;
-
-    reg [7:0] rate_num_reg;
 
     // work request metadata
     wire         m_wr_req_valid;
@@ -171,7 +150,7 @@ module RoCE_tx_queue #(
     wire [DATA_WIDTH/8 - 1 : 0] m_payload_rate_lim_axis_tkeep;
     wire                        m_payload_rate_lim_axis_tvalid;
     wire                        m_payload_rate_lim_axis_tlast;
-    wire [14:0]                 m_payload_rate_lim_axis_tuser;
+    wire                        m_payload_rate_lim_axis_tuser;
     wire                        m_payload_rate_lim_axis_tready;
 
     // dma metadata from framer to RoCE queue
@@ -190,12 +169,8 @@ module RoCE_tx_queue #(
 
     wire [15:0] source_udp_port = 16'd40128 + LOCAL_QPN;
 
-    reg        qp_active;
-
     wire        wr_error_qp_not_rts;
     wire [23:0] wr_error_loc_qpn;
-
-    wire stop_transfer_nack;
 
     reg [3:0] pmtu_shift;
     reg [11:0] length_pmtu_mask;
@@ -226,23 +201,7 @@ module RoCE_tx_queue #(
     end
 
 
-    always @(posedge clk) begin
-        if (rst) begin
-            qp_active     <= 1'b0;
-            rate_num_reg  <= 8'd255;
-        end else begin
-            if (cm_qp_valid && cm_qp_req_type == REQ_OPEN_QP && !qp_active && cm_qp_loc_qpn == LOCAL_QPN) begin
-                qp_active     <= 1'b1;
-            end else if (cm_qp_valid && cm_qp_req_type == REQ_CLOSE_QP && qp_active && cm_qp_loc_qpn == LOCAL_QPN) begin
-                qp_active     <= 1'b0;
-            end
-            if (bypass_rate_limit || !throttle) begin // dont throttle the rate if bypass_rate_limit is set or throttle is not set
-                rate_num_reg <= 8'd255;
-            end else begin // throttle otherwise
-                rate_num_reg <= RATE_NUM;
-            end
-        end
-    end
+
 
     axis_packet_framer #(
         .DATA_WIDTH(DATA_WIDTH),
@@ -433,6 +392,25 @@ module RoCE_tx_queue #(
 
     generate
         if (ENABLE_RATE_LIM) begin
+            // compute rate limit
+            localparam real RAW_RATE    = 1/CLOCK_PERIOD * DATA_WIDTH; // in Gbps
+            localparam [7:0] RATE_NUM   = TARGET_RATE / RAW_RATE * 255;
+            localparam [7:0] RATE_DENOM = 8'd255;
+
+            reg [7:0] rate_num_reg;
+
+            always @(posedge clk) begin
+                if (rst) begin
+                    rate_num_reg  <= 8'd255;
+                end else begin
+                    if (bypass_rate_limit || !throttle) begin // dont throttle the rate if bypass_rate_limit is set or throttle is not set
+                        rate_num_reg <= 8'd255;
+                    end else begin // throttle otherwise
+                        rate_num_reg <= RATE_NUM;
+                    end
+                end
+            end
+
             axis_rate_limit #(
                 .DATA_WIDTH (DATA_WIDTH),
                 .ID_ENABLE  (0),

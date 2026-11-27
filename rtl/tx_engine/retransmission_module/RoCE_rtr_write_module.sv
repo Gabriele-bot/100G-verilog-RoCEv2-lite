@@ -160,8 +160,8 @@ module RoCE_rtr_write_module #(
     wire s_qp_close_fifo_valid;
     wire [23:0] s_qp_close_fifo_loc_qpn;
 
-    reg [MAX_QPS-1:0]  qp_flush_reg;
-    reg [MAX_QPS-1:0]  qp_close_reg;
+    reg [2**MAX_QPS_WIDTH-1:0]  qp_close_reg;
+    reg [2**MAX_QPS_WIDTH-1:0]  qp_flush_reg;
 
     wire                     wr_table_fifo_out_valid;
     wire [MAX_QPS_WIDTH-1:0] wr_table_fifo_out_qpn;
@@ -446,8 +446,8 @@ module RoCE_rtr_write_module #(
         .status_good_frame()
     );
 
-    // two write table entry here
-    // 1) Used to monitor the Buffer occupancy, it doesn't wait for status valid befoe write the write pointer --  with monitor in the name
+    // two write table entries here
+    // 1) Used to monitor the Buffer occupancy, it doesn't wait for status valid before write the write pointer --  with monitor in the name
     // 2) Used to decide if the read can happen, this one waits fot the dma write status before updateing the pointer, avoid read of memory region 
     //    that is not properly written yet -- the other one
     axis_fifo #(

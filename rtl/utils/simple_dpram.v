@@ -69,8 +69,7 @@ module simple_dpram #
         if (NPIPES > 0) begin
             // First Stage of Pipeline
             always @(posedge clk) begin
-                if (ena_pipes[0])
-                    data_pipes[0] <= ramout;
+                data_pipes[0] <= ramout;
             end
 
             // Middle Stages of pipeline
@@ -83,8 +82,7 @@ module simple_dpram #
 
                 for (genvar i = 1 ; i < NPIPES; i = i+1) begin
                     always @(posedge clk) begin
-                        if (ena_pipes[i])
-                            data_pipes[i] <= data_pipes[i-1];
+                        data_pipes[i] <= data_pipes[i-1];
                     end
                 end
             end

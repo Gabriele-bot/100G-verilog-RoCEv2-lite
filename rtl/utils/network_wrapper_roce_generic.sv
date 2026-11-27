@@ -137,6 +137,7 @@ module network_wrapper_roce_generic #(
     */
     input wire [47:0]               ctrl_local_mac_address, // Should not be a generic
     input wire [31:0]               ctrl_local_ip,
+    input wire [31:0]               ctrl_subnet_mask = {8'd255, 8'd255, 8'd255, 8'd0  },  
     input wire                      ctrl_clear_arp_cache,
     input wire [2:0 ]               ctrl_pmtu,
     input wire [15:0]               ctrl_RoCE_udp_port,
@@ -311,9 +312,14 @@ module network_wrapper_roce_generic #(
     reg [31:0] ctrl_retry_timeout_reg;
     reg [31:0] ctrl_use_data_gen_reg;
 
+    reg [31:0] ctrl_gateway_ip_reg;
+    reg [31:0] ctrl_subnet_mask_reg;
+
     always @(posedge clk_stack) begin
         ctrl_local_mac_address_reg <= ctrl_local_mac_address;
         ctrl_local_ip_reg          <= ctrl_local_ip;
+        ctrl_gateway_ip_reg        <= {ctrl_local_ip[31:8], 8'd1};
+        ctrl_subnet_mask_reg       <= ctrl_subnet_mask;
         ctrl_clear_arp_cache_reg   <= ctrl_clear_arp_cache;
         ctrl_pmtu_reg              <= CONST_PMTU_4096 ? 3'd4 : ctrl_pmtu;
         ctrl_RoCE_udp_port_reg     <= ctrl_RoCE_udp_port;
@@ -321,11 +327,6 @@ module network_wrapper_roce_generic #(
         ctrl_retry_timeout_reg     <= ctrl_retry_timeout;
         ctrl_use_data_gen_reg      <= ctrl_use_data_gen;
     end
-
-
-    // Configuration
-    wire [31:0] gateway_ip = {ctrl_local_ip_reg[31:8], 8'd1};
-    wire [31:0] subnet_mask = {8'd255, 8'd255, 8'd255, 8'd0  };
 
     generate
 
@@ -605,6 +606,7 @@ module network_wrapper_roce_generic #(
         .IP_PAYLOAD_FIFO_CHECKSUM  (IP_PAYLOAD_FIFO_CHECKSUM),
         .ARP_ICMP_DATA_WIDTH       (32),
         .ROCE_ICRC_INSERTER        (1),
+        .ROCE_ICRC_PIPES           ((STACK_CLK_PERIOD < 3 || STACK_DATA_WIDTH > 512) ? 6 : (STACK_CLK_PERIOD < 3 && STACK_DATA_WIDTH <= 512) ? 5 : 4),
         .ENABLE_TIMING_OPT_REGS    (STACK_CLK_PERIOD < 3)
     ) udp_complete_opt_instance (
         .clk(clk_stack),
@@ -676,8 +678,8 @@ module network_wrapper_roce_generic #(
         // Configuration
         .local_mac_addr      (ctrl_local_mac_address_reg),
         .local_ip_addr       (ctrl_local_ip_reg),
-        .gateway_ip          (gateway_ip),
-        .subnet_mask         (subnet_mask),
+        .gateway_ip          (ctrl_gateway_ip_reg),
+        .subnet_mask         (ctrl_subnet_mask_reg),
         .clear_arp_cache     (ctrl_clear_arp_cache_reg),
         .RoCE_udp_port       (ctrl_RoCE_udp_port_reg)
     );

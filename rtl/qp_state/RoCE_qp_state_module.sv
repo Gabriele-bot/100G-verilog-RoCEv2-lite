@@ -90,10 +90,7 @@ module RoCE_qp_state_module #(
 
   output wire [23:0] last_acked_psn,
   output wire [23:0] last_nacked_psn,
-  output wire        stop_transfer,
-
-  // Config
-  input  wire [2:0] pmtu
+  output wire        stop_transfer
 );
 
   /*
@@ -172,7 +169,7 @@ module RoCE_qp_state_module #(
   localparam N_QUEUE_PAIRS_WIDTH = (N_QUEUE_PAIRS > 1) ? $clog2(N_QUEUE_PAIRS) : 1;
 
 
-  reg [QP_CONTEXT_LENGTH*8-1 :0] qp_context [N_QUEUE_PAIRS-1:0];
+  reg [QP_CONTEXT_LENGTH*8-1 :0] qp_context [2**N_QUEUE_PAIRS_WIDTH-1:0];
   reg [QP_CONTEXT_LENGTH*8-1 :0] qp_context_state_temp;
   reg [24-1 :0] qp_rem_acked_psn_mem [N_QUEUE_PAIRS-1:0];
   reg [N_QUEUE_PAIRS_WIDTH-1:0] cm_qp_ptr_reg = 0, cm_qp_ptr_next;
@@ -462,8 +459,8 @@ module RoCE_qp_state_module #(
               qpn_sweep_ctr_start_next = 'd0;
             end
             // output value
-            cm_next_qp_available_valid_next <= 1'b1;
-            cm_next_qp_available_qpn_next = 24'd256 + cm_qp_ptr_reg;
+            cm_next_qp_available_valid_next = 1'b1;
+            cm_next_qp_available_qpn_next   = 24'd256 + cm_qp_ptr_reg;
             cm_qp_ready_next = 1'b1;
             state_next         = STATE_IDLE;
           end else begin // try another qpn
@@ -667,7 +664,7 @@ module RoCE_qp_state_module #(
             end
           end
           REQ_CLOSE_QP:begin
-            if (qp_context_state_temp[QP_STATE_OFFSET   +: 3]  != QP_STATE_RESET || qp_context_state_temp[QP_STATE_OFFSET   +: 3]  != QP_STATE_INVALID) begin
+            if (qp_context_state_temp[QP_STATE_OFFSET   +: 3]  != QP_STATE_RESET && qp_context_state_temp[QP_STATE_OFFSET   +: 3]  != QP_STATE_INVALID) begin
               qp_context[qp_close_ptr_reg][QP_STATE_OFFSET   +: 3 ] <= QP_STATE_RESET;
               qp_context[qp_close_ptr_reg][REM_IPADDR_OFFSET +: 32] <= qp_context_state_temp[REM_IPADDR_OFFSET +: 32];
               qp_context[qp_close_ptr_reg][REM_QPN_OFFSET    +: 24] <= qp_context_state_temp[REM_QPN_OFFSET    +: 24];

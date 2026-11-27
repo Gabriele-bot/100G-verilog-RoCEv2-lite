@@ -41,6 +41,11 @@ void shared_mem_init()
     int size = sizeof( RingBuffer_t );
     int fd = shm_open( SHM_ID_TAP2MAC, O_RDWR | O_CREAT, 0666);
     if ( fd < 0) {perror("Shared memory error:"); exit(-1);}
+    // Explicitly set permissions to 0666, overriding the umask.
+    if (fchmod(fd, 0666) < 0) {
+        perror("fchmod tap2mac");
+        exit(-1);
+    }
     if(ftruncate( fd, size+1 ) < 0) {perror("ftruncate"); exit(-1);}
 
     // create shared memory area
@@ -50,6 +55,11 @@ void shared_mem_init()
 
     fd = shm_open( SHM_ID_MAC2TAP, O_RDWR | O_CREAT, 0666 );
     if ( fd < 0) {perror("Shared memory error:"); exit(-1);}
+    // Explicitly set permissions to 0666 for the second memory segment.
+    if (fchmod(fd, 0666) < 0) {
+        perror("fchmod mac2tap");
+        exit(-1);
+    }
     if(ftruncate( fd, size+1 ) < 0) {perror("ftruncate"); exit(-1);}
 
     // create shared memory area

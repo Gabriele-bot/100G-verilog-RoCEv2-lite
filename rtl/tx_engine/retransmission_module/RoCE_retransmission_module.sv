@@ -237,7 +237,7 @@ module RoCE_retransmission_module #(
     localparam AXI_MAX_BURST_LEN = 256 <= AXI_MAX_BURST_LEN_COMP ? 256 : AXI_MAX_BURST_LEN_COMP;
     localparam BURST_SIZE = AXI_MAX_BURST_LEN * 8;
 
-    localparam QP_MEMORY_SIZE = 2**(BUFFER_ADDR_WIDTH)/MAX_QPS;
+    localparam QP_MEMORY_SIZE = MAX_QPS == 1 ? 2**(BUFFER_ADDR_WIDTH) : 2**(BUFFER_ADDR_WIDTH)/(2**MAX_QPS_WIDTH);
 
     localparam HEADER_ADDR_WIDTH       = CONST_PMTU_4096 ? BUFFER_ADDR_WIDTH - 12 : BUFFER_ADDR_WIDTH - 8;
     localparam HEADER_RAM_READ_LATENCY = HEADER_ADDR_WIDTH > 11 ? 6 : 4;
@@ -335,13 +335,13 @@ module RoCE_retransmission_module #(
     wire [24-1:0]              m_cpl_table_psn_rtr;
 
     // read port of duplicate tables
-    wire [23:0]                s_cpl_duplicate_table_psn;
-    wire [23:0]                s_wr_duplicate_table_psn;
-    reg  [MAX_QPS_WIDTH-1:0]   round_robin_stall_check;
-    reg  [MAX_QPS_WIDTH-1:0]   round_robin_stall_check_slr [1:0];
-    reg  [24-1:0]              psn_diff_reg;
-    reg  [MAX_QPS-1:0]         stall_qp_reg;
-    reg  [MAX_QPS-1:0]         throttle_qp_reg;
+    wire [23:0]                  s_cpl_duplicate_table_psn;
+    wire [23:0]                  s_wr_duplicate_table_psn;
+    reg  [MAX_QPS_WIDTH-1:0]     round_robin_stall_check;
+    reg  [MAX_QPS_WIDTH-1:0]     round_robin_stall_check_slr [1:0];
+    reg  [24-1:0]                psn_diff_reg;
+    reg  [2**MAX_QPS_WIDTH-1:0]  stall_qp_reg;
+    reg  [2**MAX_QPS_WIDTH-1:0]  throttle_qp_reg;
 
     wire         rtr_wr_qp_close_valid   = (m_qp_close_valid && m_qp_close_ready) | (cm_qp_valid && cm_qp_req_type == REQ_CLOSE_QP);
     wire  [23:0] rtr_wr_qp_close_loc_qpn = (m_qp_close_valid && m_qp_close_ready) ? m_qp_close_loc_qpn : cm_qp_loc_qpn;
@@ -366,7 +366,32 @@ module RoCE_retransmission_module #(
     reg [24-1:0] psn_stall_thr_release; // threshold for realease after stalling
     reg [24-1:0] psn_throttle_thr;
 
-    reg [MAX_QPS-1:0] qp_is_open_reg;
+    reg [2**MAX_QPS_WIDTH -1:0] qp_is_open_reg;
+
+    initial begin
+        $info("==================================================");
+        $info("  Retransmission module parameters: %m");
+        $info("==================================================");
+        $info("  DATA_WIDTH                      = %0d bits",  DATA_WIDTH);
+        $info("  BUFFER_ADDR_WIDTH               = %0d bits",  BUFFER_ADDR_WIDTH);
+        $info("  BASE_LOC_QPN                    = %0d",       BASE_LOC_QPN);
+        $info("  MAX_QPS                         = %0d",       MAX_QPS);
+        $info("  MAX_QPS_WIDTH                   = %0d bits",  MAX_QPS_WIDTH);
+        $info("  QP_MEMORY_SIZE                  = %0d bytes", QP_MEMORY_SIZE);
+        $info("  QP_MEMORY_SIZE_PMTU_4096        = %0d pkts",  QP_MEMORY_SIZE/4096);
+        $info("  QP_MEMORY_SIZE_PMTU_256         = %0d pkts",  QP_MEMORY_SIZE/256);
+        $info("  EN_DCQCN_LOGIC                  = %0d",       EN_DCQCN_LOGIC);
+        $info("  CLOCK_PERIOD                    = %0f ns",    CLOCK_PERIOD);
+        $info("  CLOCK_FREQ                      = %0f MHz",   1000.0/CLOCK_PERIOD);
+        $info("  USE_XILINX_XPM_SDPRAM           = %0d",       USE_XILINX_XPM_SDPRAM);
+        $info("  WR_CMD_FIFO_DEPTH               = %0d",       WR_CMD_FIFO_DEPTH);
+        $info("  RD_CMD_FIFO_DEPTH               = %0d",       RD_CMD_FIFO_DEPTH);
+        $info("  WR_AXIS_DATAMOVER_FIFO_DEPTH    = %0d bytes", WR_AXIS_DATAMOVER_FIFO_DEPTH);
+        $info("  RD_AXIS_DATAMOVER_FIFO_DEPTH    = %0d bytes", RD_AXIS_DATAMOVER_FIFO_DEPTH);
+        $info("  OUTPUT_AXI_FIFO_DEPTH           = %0d",       OUTPUT_AXI_FIFO_DEPTH);
+        $info("  CONST_PMTU_4096                 = %0d",       CONST_PMTU_4096);
+        $info("==================================================");
+    end
 
 
     always @(posedge clk) begin
@@ -1236,7 +1261,7 @@ module RoCE_retransmission_module #(
 
 
     assign psn_diff    = psn_diff_reg;
-    assign stall_qp    = stall_qp_reg;
-    assign throttle_qp = throttle_qp_reg;
+    assign stall_qp    = stall_qp_reg[MAX_QPS-1:0];
+    assign throttle_qp = throttle_qp_reg[MAX_QPS-1:0];
 
 endmodule

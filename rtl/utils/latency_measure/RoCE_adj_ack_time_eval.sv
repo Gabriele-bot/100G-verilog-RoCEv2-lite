@@ -23,10 +23,10 @@ module RoCE_adj_ack_time_eval #(
   reg [31:0] adj_ack_time_reg;
   reg        adj_ack_time_valid_reg;
 
-  reg [N_PIPES-1:0] s_roce_rx_bth_valid_pipe;
-  reg [23:0] s_roce_rx_bth_psn_pipe       [N_PIPES-1:0];
-  reg [23:0] s_roce_rx_bth_dest_qp_pipe   [N_PIPES-1:0];
-  reg [23:0] s_roce_rx_aeth_syndrome_pipe [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [N_PIPES-1:0] s_roce_rx_bth_valid_pipe;
+  (* shreg_extract = "no" *) reg [23:0] s_roce_rx_bth_psn_pipe       [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [23:0] s_roce_rx_bth_dest_qp_pipe   [N_PIPES-1:0];
+  (* shreg_extract = "no" *) reg [23:0] s_roce_rx_aeth_syndrome_pipe [N_PIPES-1:0];
 
   always @(posedge clk) begin
     if (rst) begin
