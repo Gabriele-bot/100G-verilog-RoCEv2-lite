@@ -795,7 +795,7 @@ module RoCE_retransmission_module #(
                 .ADDR_WIDTH(HEADER_ADDR_WIDTH),
                 .DATA_WIDTH(HDR_DATA_WIDTH),
                 .STRB_WIDTH(1),
-                .NPIPES(HEADER_RAM_READ_LATENCY+2),
+                .NPIPES(HEADER_RAM_READ_LATENCY-2),
                 .STYLE(HEADER_ADDR_WIDTH > 11 ? "ultra" : "auto")
             ) hdr_ram_instance (
                 .clk(clk),
@@ -824,6 +824,7 @@ module RoCE_retransmission_module #(
         .DATA_WIDTH(24),
         .STRB_WIDTH(1),
         .NPIPES(-1),
+        .INIT_EN(1),
         .INIT_VALUE(24'hff_ffff),
         .STYLE("auto")
     ) wr_table_instance (
@@ -845,6 +846,7 @@ module RoCE_retransmission_module #(
         .DATA_WIDTH(24),
         .STRB_WIDTH(1),
         .NPIPES(-1),
+        .INIT_EN(1),
         .INIT_VALUE(24'hff_ffff),
         .STYLE("auto")
     ) rd_table_instance (
@@ -878,6 +880,7 @@ module RoCE_retransmission_module #(
         .DATA_WIDTH(24),
         .STRB_WIDTH(1),
         .NPIPES(-1),
+        .INIT_EN(1),
         .INIT_VALUE(24'hff_ffff),
         .STYLE("auto")
     ) cpl_table_instance (
@@ -900,6 +903,7 @@ module RoCE_retransmission_module #(
         .DATA_WIDTH(24),
         .STRB_WIDTH(1),
         .NPIPES(-1),
+        .INIT_EN(1),
         .INIT_VALUE(24'hff_ffff),
         .STYLE("auto")
     ) wr_table_duplicate_instance (
@@ -920,6 +924,7 @@ module RoCE_retransmission_module #(
         .DATA_WIDTH(24),
         .STRB_WIDTH(1),
         .NPIPES(-1),
+        .INIT_EN(1),    
         .INIT_VALUE(24'hff_ffff),
         .STYLE("auto")
     ) cpl_table_duplicate_instance (

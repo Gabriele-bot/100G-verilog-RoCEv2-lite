@@ -85,12 +85,8 @@ module RoCE_qp_state_module #(
   input  wire [23:0] s_roce_rx_aeth_psn,
   input  wire [23:0] s_roce_rx_aeth_dest_qp,
   // RX AETH                  
-  input  wire [ 7:0] s_roce_rx_aeth_syndrome,
+  input  wire [ 7:0] s_roce_rx_aeth_syndrome
 
-
-  output wire [23:0] last_acked_psn,
-  output wire [23:0] last_nacked_psn,
-  output wire        stop_transfer
 );
 
   /*
@@ -217,12 +213,6 @@ module RoCE_qp_state_module #(
   reg [QP_CONTEXT_LENGTH*8-1 :0] qp_spy_context, qp_spy_context_pipe;
   reg [1:0] qp_spy_context_valid_pipes;
   reg [24-1:0] qp_spy_rem_acked_psn_reg;
-
-  reg [23:0] last_psn;
-  reg [23:0] last_acked_psn_reg;
-  reg [23:0] last_nacked_psn_reg;
-
-  reg stop_transfer_reg;
 
   reg        qp_open_status_valid;
   reg        qp_find_status_valid;
@@ -389,7 +379,7 @@ module RoCE_qp_state_module #(
           end
         end
 
-        if (s_roce_rx_aeth_valid & s_roce_rx_aeth_valid) begin
+        if (s_roce_rx_aeth_valid) begin
           // recieved an ACK packet
           if (s_roce_rx_aeth_dest_qp[23:8] == 16'd1 && s_roce_rx_aeth_dest_qp[7:N_QUEUE_PAIRS_WIDTH] == 0) begin
             // QP goes to error state if a NAK is received, but not a PSN sequence error (the latter will trigger retransmission)
@@ -420,11 +410,14 @@ module RoCE_qp_state_module #(
         state_next   = STATE_UPDATE_CONTEXT;
       end
       STATE_UPDATE_CONTEXT: begin
-        if (cm_qp_req_type_reg == REQ_OPEN_QP) begin
+        if (cm_qp_req_type_reg == REQ_OPEN_QP && qp_context_state_temp[QP_STATE_OFFSET +: 3] == QP_STATE_RESET) begin
+          // QP was free and has just been moved to INIT: continue with RTS
           cm_qp_req_type_next = REQ_MODIFY_QP_RTS;
           qp_update_ptr_next = cm_qp_loc_qpn_reg[N_QUEUE_PAIRS_WIDTH-1:0];
           state_next = STATE_MODIFY_QP_RTS;
-        end else if ((cm_qp_req_type_reg == REQ_MODIFY_QP_RTS && cm_next_qp_available_ready) || (cm_qp_req_type_reg == REQ_CLOSE_QP && no_qp_available_reg)) begin
+        end else if ((cm_qp_req_type_reg == REQ_MODIFY_QP_RTS && qp_context_state_temp[QP_STATE_OFFSET +: 3] == QP_STATE_INIT && cm_next_qp_available_ready) ||
+                     (cm_qp_req_type_reg == REQ_CLOSE_QP && qp_context_state_temp[QP_STATE_OFFSET +: 3] != QP_STATE_RESET && qp_context_state_temp[QP_STATE_OFFSET +: 3] != QP_STATE_INVALID && no_qp_available_reg)) begin
+          // only successful requests trigger the search (a refused request must not queue a spurious QPN)
           // search for netx qp available after open qp or close qp and no qp were already available
           cm_qp_ptr_next = qpn_sweep_ctr_start_reg;
           cm_qp_req_type_next = REQ_NULL;
@@ -443,7 +436,7 @@ module RoCE_qp_state_module #(
         end
       end
       STATE_FIND_NEXT_QP: begin
-        if (qpn_sweep_ctr_reg >= N_QUEUE_PAIRS) begin // no qp available found
+        if (qpn_sweep_ctr_reg >= 2**N_QUEUE_PAIRS_WIDTH) begin // no qp available found
           no_qp_available_next = 1'b1;
           qpn_sweep_ctr_next = 'd0;
           cm_next_qp_available_qpn_next = 'd0;
@@ -483,7 +476,7 @@ module RoCE_qp_state_module #(
   always @(posedge clk) begin
 
     // write first, else read
-    if (s_roce_rx_aeth_valid & s_roce_rx_aeth_valid) begin
+    if (s_roce_rx_aeth_valid) begin
       // local qp must be between 256 and 256+N_QUEUE_PAIRS
       if (s_roce_rx_aeth_dest_qp[23:8] == 16'd1 && s_roce_rx_aeth_dest_qp[7:N_QUEUE_PAIRS_WIDTH] == 0) begin
         if (s_roce_rx_aeth_syndrome[6:5] == 2'b00) begin // ACK
@@ -491,7 +484,8 @@ module RoCE_qp_state_module #(
         end
       end
       // if reset QP put it to 0  
-    end else if (state_reg == STATE_OPEN_QP) begin
+    end else if (state_reg == STATE_UPDATE_CONTEXT && cm_qp_req_type_reg == REQ_OPEN_QP && qp_context_state_temp[QP_STATE_OFFSET +: 3] == QP_STATE_RESET) begin
+      // only a successful open clears the acked PSN
       qp_rem_acked_psn_mem[cm_qp_ptr_reg] <= 24'd0;
     end else if (m_qp_spy_context) begin
       if (m_qp_spy_loc_qpn[23:8] == 16'd1 && m_qp_spy_loc_qpn[7:N_QUEUE_PAIRS_WIDTH] == 0) begin
@@ -719,6 +713,8 @@ module RoCE_qp_state_module #(
 
       cm_qp_ready_reg <= 1'b0;
 
+      qp_close_rem_psn_reg <= 24'd0;
+
       cm_qp_ptr_reg   <= 0;
       qp_update_ptr_reg <= 0;
       qp_close_ptr_reg  <= 0;
@@ -733,6 +729,8 @@ module RoCE_qp_state_module #(
       cm_qp_req_type_reg <= cm_qp_req_type_next;
 
       cm_qp_ready_reg <= cm_qp_ready_next;
+
+      qp_close_rem_psn_reg <= qp_close_rem_psn_next;;
 
       cm_qp_ptr_reg   <= cm_qp_ptr_next;
       qp_update_ptr_reg <= qp_update_ptr_next;
@@ -759,28 +757,6 @@ module RoCE_qp_state_module #(
 
 
 
-  end
-
-  // RX side 
-  always @(posedge clk) begin
-    if (rst) begin
-      loc_qpn_reg         <= cm_qp_loc_qpn;
-      loc_psn_reg         <= cm_qp_loc_psn;
-      last_acked_psn_reg  <= cm_qp_rem_psn;
-      last_nacked_psn_reg <= cm_qp_rem_psn;
-    end else begin
-      if (s_roce_rx_aeth_valid && s_roce_rx_aeth_dest_qp == loc_qpn_reg) begin
-        if (s_roce_rx_aeth_syndrome[6:5] == 2'b00) begin
-          last_acked_psn_reg <= s_roce_rx_aeth_psn;
-          stop_transfer_reg  <= 1'b0;
-        end else if (s_roce_rx_aeth_syndrome[6:5] != 2'b00) begin
-          last_nacked_psn_reg <= s_roce_rx_aeth_psn;
-          stop_transfer_reg   <= 1'b1;
-        end
-      end else begin
-        stop_transfer_reg <= 1'b0;
-      end
-    end
   end
 
   assign cm_qp_ready = cm_qp_ready_reg;
@@ -820,11 +796,6 @@ module RoCE_qp_state_module #(
 
   //assign s_roce_rx_bth_ready  = 1'b1;
   //assign s_roce_rx_aeth_ready = 1'b1;
-
-
-  assign last_acked_psn  = last_acked_psn_reg;
-  assign last_nacked_psn = last_nacked_psn_reg;
-  assign stop_transfer   = stop_transfer_reg;
 
   assign s_qp_update_context_ready = state_reg == STATE_UPDATE_QP;
   assign s_qp_close_ready          = state_reg == STATE_ERROR_QP;

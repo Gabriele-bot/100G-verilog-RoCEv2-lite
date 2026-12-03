@@ -22,7 +22,8 @@ module network_wrapper_roce_generic #(
     parameter TX_FIFO_REGS = 2,
     parameter ENABLE_PFC = 0,
     parameter DEBUG = 0,
-    parameter CONST_PMTU_4096 = 0
+    parameter CONST_PMTU_4096 = 0,
+    parameter USE_XILINX_XPM_SDPRAM = 1
 ) (
     input wire clk_stack,
     input wire rst_stack,
@@ -159,8 +160,6 @@ module network_wrapper_roce_generic #(
     input wire [9:0]  ctrl_dcqcn_rate_incr_hai,
 
     // perf monitor
-    input  wire [3:0]  perf_cfg_latency_avg_po2,
-    input  wire [4:0]  perf_cfg_throughput_avg_po2,
     input  wire [23:0] perf_monitor_loc_qpn,
     output wire [31:0] perf_transfer_time_avg,
     output wire [31:0] perf_transfer_time_moving_avg,
@@ -599,8 +598,9 @@ module network_wrapper_roce_generic #(
     udp_complete_opt #(
         .DATA_WIDTH                (STACK_DATA_WIDTH),
         .ARP_CACHE_ADDR_WIDTH      (9),
-        .ARP_REQUEST_RETRY_INTERVAL($rtoi(10**9/STACK_CLK_PERIOD)*2),
-        .ARP_REQUEST_TIMEOUT       ($rtoi(10**9/STACK_CLK_PERIOD)*30),
+        // 64-bit arithmetic: 30 s worth of cycles exceeds 32 bits above ~72 MHz (arp timer is 36 bits)
+        .ARP_REQUEST_RETRY_INTERVAL(longint'($rtoi(10**9/STACK_CLK_PERIOD))*2),
+        .ARP_REQUEST_TIMEOUT       (longint'($rtoi(10**9/STACK_CLK_PERIOD))*30),
         .ENABLE_DOT1Q_HEADER       (0),
         .HEADER_CHECKSUM_PIPELINED (HEADER_CHECKSUM_PIPELINED),
         .IP_PAYLOAD_FIFO_CHECKSUM  (IP_PAYLOAD_FIFO_CHECKSUM),
@@ -704,7 +704,8 @@ module network_wrapper_roce_generic #(
         .N_QUEUE_PAIRS                   (N_QUEUE_PAIRS),
         .EN_DCQCN_LOGIC                  (EN_DCQCN_LOGIC),
         .ENABLE_TIMING_OUT_OPT_REGS      (STACK_CLK_PERIOD < 3),
-        .CONST_PMTU_4096                 (CONST_PMTU_4096)
+        .CONST_PMTU_4096                 (CONST_PMTU_4096),
+        .USE_XILINX_XPM_SDPRAM           (USE_XILINX_XPM_SDPRAM)
     ) RoCE_stack_wrapper_instance (
         .clk_stack(clk_stack),
         .rst_stack(rst_stack),
@@ -853,10 +854,8 @@ module network_wrapper_roce_generic #(
         .dcqcn_rate_incr_ai  (ctrl_dcqcn_rate_incr_ai),
         .dcqcn_rate_incr_hai (ctrl_dcqcn_rate_incr_hai),
 
-        .cfg_latency_avg_po2      (perf_cfg_latency_avg_po2),
         .monitor_loc_qpn          (perf_monitor_loc_qpn),
         .transfer_time_avg        (perf_transfer_time_avg),
-        .cfg_throughput_avg_po2   (perf_cfg_throughput_avg_po2),
         .transfer_time_moving_avg (perf_transfer_time_moving_avg),
         .latency_max              (perf_latency_max),
         .latency_avg              (perf_latency_avg),

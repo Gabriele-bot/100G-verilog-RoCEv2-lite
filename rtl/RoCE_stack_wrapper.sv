@@ -22,7 +22,8 @@ module RoCE_stack_wrapper #(
     parameter EN_DCQCN_LOGIC                   = 1,
     // Register to achieve better timings, enable them if you want to trade some flops with better timings
     parameter ENABLE_TIMING_OUT_OPT_REGS       = 0,
-    parameter CONST_PMTU_4096                  = 0
+    parameter CONST_PMTU_4096                  = 0,
+    parameter USE_XILINX_XPM_SDPRAM            = 1
 ) (
     input wire clk_stack,
     input wire rst_stack,
@@ -200,9 +201,6 @@ module RoCE_stack_wrapper #(
      * LOC QPN status
      */
     input  wire [23:0] monitor_loc_qpn,
-
-    input  wire [3:0]  cfg_latency_avg_po2,
-    input  wire [4:0]  cfg_throughput_avg_po2,
 
     output wire [31:0] transfer_time_avg,
     output wire [31:0] transfer_time_moving_avg,
@@ -1209,9 +1207,6 @@ module RoCE_stack_wrapper #(
 
     wire [23:0] monitor_loc_qpn_cdc;
 
-    wire [3:0]  cfg_latency_avg_po2_cdc;
-    wire [4:0]  cfg_throughput_avg_po2_cdc;
-
     wire [23:0]  psn_diff_cdc;
     wire [23:0]  psn_diff_max_cdc;
     wire [31:0]  n_retransmit_triggers_cdc;
@@ -1266,61 +1261,49 @@ module RoCE_stack_wrapper #(
     generate
         if (ASYNC_OUTPUT) begin
 
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(3)
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(3)
             ) sync_pmtu_instance (
                 .src_clk(clk_stack),
-                //.src_rst(rst_stack),
+                .src_rst(rst_stack),
                 .dest_clk(clk_roce_eng),
-                .src_in(pmtu),
-                .dest_out(pmtu_cdc)
+                .data_in(pmtu),
+                .data_out(pmtu_cdc)
             );
 
 
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(32)
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(32)
             ) sync_timeout_period_instance (
                 .src_clk(clk_stack),
-                //.src_rst(rst_stack),
+                .src_rst(rst_stack),
                 .dest_clk(clk_roce_eng),
-                .src_in(timeout_period),
-                .dest_out(timeout_period_roce)
+                .data_in(timeout_period),
+                .data_out(timeout_period_roce)
             );
 
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(N_QUEUE_PAIRS)
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(N_QUEUE_PAIRS)
             ) sync_use_data_gen_instance (
                 .src_clk(clk_stack),
-                //.src_rst(rst_stack),
+                .src_rst(rst_stack),
                 .dest_clk(clk_roce_eng),
-                .src_in(use_data_gen),
-                .dest_out(use_data_gen_roce)
+                .data_in(use_data_gen),
+                .data_out(use_data_gen_roce)
             );
 
             // dcqcn sync
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(1+10+10+32+10+11+32+32+32+10+10)
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(1+10+10+32+10+11+32+32+32+10+10)
             ) sync_dcqcn_instance (
                 .src_clk(clk_stack),
-                //.src_rst(rst_stack),
+                .src_rst(rst_stack),
                 .dest_clk(clk_roce_eng),
-                .src_in({dcqcn_en,
+                .data_in({dcqcn_en,
                 dcqcn_par_g,
                 dcqcn_alpha_min,
                 dcqcn_alpha_upd_time,
@@ -1333,7 +1316,7 @@ module RoCE_stack_wrapper #(
                 dcqcn_rate_incr_hai
                 }
                 ),
-                .dest_out({dcqcn_en_cdc,
+                .data_out({dcqcn_en_cdc,
                 dcqcn_par_g_cdc,
                 dcqcn_alpha_min_cdc,
                 dcqcn_alpha_upd_time_cdc,
@@ -1348,215 +1331,148 @@ module RoCE_stack_wrapper #(
                 )
             );
 
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(24)
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(24)
             ) sync_monitor_loc_qpn_instance (
                 .src_clk(clk_stack),
-                //.src_rst(rst_stack),
+                .src_rst(rst_stack),
                 .dest_clk(clk_roce_eng),
-                .src_in(monitor_loc_qpn),
-                .dest_out(monitor_loc_qpn_cdc)
+                .data_in(monitor_loc_qpn),
+                .data_out(monitor_loc_qpn_cdc)
             );
 
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(4)
-            ) sync_cfg_latency_avg_po2_instance (
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(24)
+            ) sync_psn_diff_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in(psn_diff_cdc),
+                .data_out(psn_diff)
+            );
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(24)
+            ) sync_psn_diff_max_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in(psn_diff_max_cdc),
+                .data_out(psn_diff_max)
+            );
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(64)
+            ) sync_transfer_time_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in({transfer_time_avg_cdc, transfer_time_moving_avg_cdc}),
+                .data_out({transfer_time_avg, transfer_time_moving_avg})
+            );
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(32)
+            ) sync_latency_max_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in(latency_max_cdc),
+                .data_out(latency_max)
+            );
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(64)
+            ) sync_latency_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in({latency_avg_cdc, latency_moving_avg_cdc}),
+                .data_out({latency_avg, latency_moving_avg})
+            );
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(32)
+            ) sync_n_retransmit_triggers_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in(n_retransmit_triggers_cdc),
+                .data_out(n_retransmit_triggers)
+            );
+
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(32)
+            ) sync_n_rnr_retransmit_triggers_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in(n_rnr_retransmit_triggers_cdc),
+                .data_out(n_rnr_retransmit_triggers)
+            );
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(32)
+            ) sync_n_total_psn_seq_errors_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in(n_total_psn_seq_errors_cdc),
+                .data_out(n_total_psn_seq_errors)
+            );
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(32)
+            ) sync_n_total_timeout_errors_instance (
+                .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
+                .dest_clk(clk_stack),
+                .data_in(n_total_timeout_errors_cdc),
+                .data_out(n_total_timeout_errors)
+            );
+
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(1)
+            ) sync_flow_ctrl_pause (
                 .src_clk(clk_stack),
-                //.src_rst(rst_stack),
+                .src_rst(rst_stack),
                 .dest_clk(clk_roce_eng),
-                .src_in(cfg_latency_avg_po2),
-                .dest_out(cfg_latency_avg_po2_cdc)
+                .data_in(flow_ctrl_pause),
+                .data_out(flow_ctrl_pause_sync)
             );
 
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(5)
-            ) sync_cfg_throughput_avg_po2_instance (
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(1+24)
+            ) sync_qp_spy_req_instance (
                 .src_clk(clk_stack),
-                //.src_rst(rst_stack),
+                .src_rst(rst_stack),
                 .dest_clk(clk_roce_eng),
-                .src_in(cfg_throughput_avg_po2),
-                .dest_out(cfg_throughput_avg_po2_cdc)
+                .data_in({m_qp_spy_context, m_qp_spy_loc_qpn}),
+                .data_out({m_qp_spy_context_cdc, m_qp_spy_loc_qpn_cdc})
             );
 
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(24)
-            )
-            sync_psn_diff_instance (
+            sync_bit_array #(
+                .N(3),
+                .BUS_WIDTH(1+3+24+24+24+24+24+32+64+32+8)
+            ) sync_qp_spy_reply_instance (
                 .src_clk(clk_roce_eng),
+                .src_rst(rst_roce_eng),
                 .dest_clk(clk_stack),
-                .src_in(psn_diff_cdc),
-                .dest_out(psn_diff)
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(24)
-            )
-            sync_psn_diff_max_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in(psn_diff_max_cdc),
-                .dest_out(psn_diff_max)
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(64)
-            )
-            sync_transfer_time_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in({transfer_time_avg_cdc, transfer_time_moving_avg_cdc}),
-                .dest_out({transfer_time_avg, transfer_time_moving_avg})
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(32)
-            )
-            sync_latency_max_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in(latency_max_cdc),
-                .dest_out(latency_max)
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(64)
-            )
-            sync_latency_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in({latency_avg_cdc, latency_moving_avg_cdc}),
-                .dest_out({latency_avg, latency_moving_avg})
-            );
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(32)
-            )
-            sync_n_retransmit_triggers_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in(n_retransmit_triggers_cdc),
-                .dest_out(n_retransmit_triggers)
-            );
-
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(32)
-            )
-            sync_n_rnr_retransmit_triggers_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in(n_rnr_retransmit_triggers_cdc),
-                .dest_out(n_rnr_retransmit_triggers)
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(32)
-            )
-            sync_n_total_psn_seq_errors_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in(n_total_psn_seq_errors_cdc),
-                .dest_out(n_total_psn_seq_errors)
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(32)
-            )
-            sync_n_total_timeout_errors_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in(n_total_timeout_errors_cdc),
-                .dest_out(n_total_timeout_errors)
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(1)
-            )
-            sync_flow_ctrl_pause (
-                .src_clk(clk_stack),
-                .dest_clk(clk_roce_eng),
-                .src_in(flow_ctrl_pause),
-                .dest_out(flow_ctrl_pause_sync)
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(1+24)
-            )
-            sync_qp_spy_req_instance (
-                .src_clk(clk_stack),
-                .dest_clk(clk_roce_eng),
-                .src_in({m_qp_spy_context, m_qp_spy_loc_qpn}),
-                .dest_out({m_qp_spy_context_cdc, m_qp_spy_loc_qpn_cdc})
-            );
-
-            xpm_cdc_array_single #(
-                .DEST_SYNC_FF(2),
-                .INIT_SYNC_FF(0),
-                .SIM_ASSERT_CHK(0),
-                .SRC_INPUT_REG(1),
-                .WIDTH(1+3+24+24+24+24+24+32+64+32+8)
-            )
-            sync_qp_spy_reply_instance (
-                .src_clk(clk_roce_eng),
-                .dest_clk(clk_stack),
-                .src_in({s_qp_spy_context_valid_cdc, s_qp_spy_state_cdc,s_qp_spy_rem_qpn_cdc,s_qp_spy_loc_qpn_cdc,s_qp_spy_rem_psn_cdc,s_qp_spy_rem_acked_psn_cdc,s_qp_spy_loc_psn_cdc,s_qp_spy_r_key_cdc,s_qp_spy_rem_addr_cdc,s_qp_spy_rem_ip_addr_cdc,s_qp_spy_syndrome_cdc}),
-                .dest_out({s_qp_spy_context_valid, s_qp_spy_state,s_qp_spy_rem_qpn,s_qp_spy_loc_qpn,s_qp_spy_rem_psn,s_qp_spy_rem_acked_psn,s_qp_spy_loc_psn,s_qp_spy_r_key,s_qp_spy_rem_addr,s_qp_spy_rem_ip_addr,s_qp_spy_syndrome})
+                .data_in({s_qp_spy_context_valid_cdc, s_qp_spy_state_cdc,s_qp_spy_rem_qpn_cdc,s_qp_spy_loc_qpn_cdc,s_qp_spy_rem_psn_cdc,s_qp_spy_rem_acked_psn_cdc,s_qp_spy_loc_psn_cdc,s_qp_spy_r_key_cdc,s_qp_spy_rem_addr_cdc,s_qp_spy_rem_ip_addr_cdc,s_qp_spy_syndrome_cdc}),
+                .data_out({s_qp_spy_context_valid, s_qp_spy_state,s_qp_spy_rem_qpn,s_qp_spy_loc_qpn,s_qp_spy_rem_psn,s_qp_spy_rem_acked_psn,s_qp_spy_loc_psn,s_qp_spy_r_key,s_qp_spy_rem_addr,s_qp_spy_rem_ip_addr,s_qp_spy_syndrome})
             );
 
             // used to reset next qp anvailable async fifo 
@@ -1770,8 +1686,6 @@ module RoCE_stack_wrapper #(
             assign dcqcn_rate_incr_hai_cdc = dcqcn_rate_incr_hai;
 
             assign monitor_loc_qpn_cdc = monitor_loc_qpn;
-            assign cfg_latency_avg_po2_cdc = cfg_latency_avg_po2;
-            assign cfg_throughput_avg_po2_cdc = cfg_throughput_avg_po2;
 
             assign psn_diff = psn_diff_cdc;
             assign psn_diff_max = psn_diff_max_cdc;
@@ -1935,11 +1849,7 @@ module RoCE_stack_wrapper #(
         .s_roce_rx_aeth_valid    (rx_roce_aeth_qp_state_valid),
         .s_roce_rx_aeth_psn      (rx_roce_aeth_qp_state_psn),
         .s_roce_rx_aeth_dest_qp  (rx_roce_aeth_qp_state_dest_qp),
-        .s_roce_rx_aeth_syndrome (rx_roce_aeth_qp_state_syndrome),
-
-        .last_acked_psn (),
-        .last_nacked_psn (),
-        .stop_transfer  ()
+        .s_roce_rx_aeth_syndrome (rx_roce_aeth_qp_state_syndrome)
     );
 
 
@@ -2437,7 +2347,8 @@ module RoCE_stack_wrapper #(
                 .TARGET_SPEED                    (TARGET_SPEED/N_ROCE_TX_ENGINES),
                 .DEBUG                           (DEBUG),
                 .ENABLE_TIMING_OPT_REGS          (CLOCK_PERIOD < 3 ? 1 : 0), // roce stack freq greater than 333 MHz
-                .CONST_PMTU_4096                 (CONST_PMTU_4096)
+                .CONST_PMTU_4096                 (CONST_PMTU_4096),
+                .USE_XILINX_XPM_SDPRAM           (USE_XILINX_XPM_SDPRAM)
             ) RoCE_tx_engine_wrapper_instance (
                 .clk(clk_roce_eng),
                 .rst(rst_roce_eng),
@@ -2611,8 +2522,8 @@ module RoCE_stack_wrapper #(
                 .dcqcn_rate_incr_hai (dcqcn_rate_incr_hai_cdc),
 
                 .monitor_loc_qpn          (monitor_loc_qpn_cdc),
-                .cfg_latency_avg_po2      (cfg_latency_avg_po2_cdc),
-                .cfg_throughput_avg_po2   (cfg_throughput_avg_po2_cdc),
+                .cfg_latency_avg_po2      (4'd5),
+                .cfg_throughput_avg_po2   (5'd5),
                 .transfer_time_avg        (transfer_time_avg_tx_eng[i]),
                 .transfer_time_moving_avg (transfer_time_moving_avg_tx_eng[i]),
                 .transfer_time_inst       (transfer_time_inst_tx_eng[i]),

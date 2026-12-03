@@ -160,7 +160,8 @@ module top #(
         .RX_FIFO_REGS(2),
         .TX_FIFO_REGS(2),
         .ENABLE_PFC(1),
-        .DEBUG(1)
+        .DEBUG(1),
+        .USE_XILINX_XPM_SDPRAM(0)
     ) network_wrapper_roce_generic_instance (
         .clk_stack(clk_stack),
         .rst_stack(rst),
@@ -325,7 +326,7 @@ module top #(
     generate
         genvar i;
         for (i = 0; i < N_ROCE_TX_ENGINES; i = i + 1) begin
-            axi_ram_xpm #(
+            axi_ram_mod #(
                 .DATA_WIDTH(ROCE_ENG_DATA_WIDTH),
                 .ADDR_WIDTH(RETRANSMISSION_ADDR_BUFFER_WIDTH-$clog2(N_ROCE_TX_ENGINES)),
                 .STRB_WIDTH(ROCE_ENG_DATA_WIDTH/8),

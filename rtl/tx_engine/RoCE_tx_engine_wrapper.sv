@@ -19,7 +19,8 @@ module RoCE_tx_engine_wrapper #(
     parameter DEBUG                            = 0,
     // Register to achieve better timings, enable them if you want to trade some flops with better timings
     parameter ENABLE_TIMING_OPT_REGS           = 0,
-    parameter CONST_PMTU_4096 = 0
+    parameter CONST_PMTU_4096                  = 0,
+    parameter USE_XILINX_XPM_SDPRAM            = 1
 ) (
 
     input wire clk,
@@ -766,7 +767,8 @@ module RoCE_tx_engine_wrapper #(
         .WR_AXIS_DATAMOVER_FIFO_DEPTH(0),
         .RD_AXIS_DATAMOVER_FIFO_DEPTH(4*OUT_DATA_WIDTH/8),
         .OUTPUT_AXI_FIFO_DEPTH       (0),
-        .CONST_PMTU_4096             (CONST_PMTU_4096)
+        .CONST_PMTU_4096             (CONST_PMTU_4096),
+        .USE_XILINX_XPM_SDPRAM       (USE_XILINX_XPM_SDPRAM)
     ) RoCE_retransmission_module_instance (
         .clk(clk),
         .rst(rst),

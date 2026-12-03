@@ -183,7 +183,7 @@ module RoCE_rtr_read_module #(
 );
 
     import RoCE_params::*; // Imports RoCE parameters
-
+    
     localparam RnrTimerValues_t RNR_TIMER_VALUES = getRNRtimercounts(CLOCK_PERIOD);
 
     // BTH

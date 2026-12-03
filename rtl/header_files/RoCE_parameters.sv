@@ -3,9 +3,9 @@
 package RoCE_params;
 
     function [31:0] time2clk;
-        input real time_value; // in ms
+        input integer time_value; // in us
         input real clock_period; // in ns
-        time2clk = time_value*1e6/clock_period;
+        time2clk = $rtoi(time_value*1e6/clock_period);
     endfunction
 
     function [31:0] freq2clk;
@@ -20,16 +20,16 @@ package RoCE_params;
 
         // These time values in milliseconds are fixed by the Infiniband specification.
         // Infiniband specification Vol 1 realeas 1.4 page 354
-        const real time_values_ms [0:31] = '{
-        655.36, 0.01,   0.02,   0.03,   0.04,   0.06,   0.08,   0.12,
-        0.16,   0.24,   0.32,   0.48,   0.64,   0.96,   1.28,   1.92,
-        2.56,   3.84,   5.12,   7.68,   10.24,  15.36,  20.48,  30.72,
-        40.96,  61.44,  81.92,  122.88, 163.84, 245.76, 327.68, 491.52
+        const integer time_values_us [0:31] = '{
+        655360,     10,      20,     30,       40,   60,   80,   120,
+        160,   240,   320,   480,   640,   960,   1280,   1920,
+        2560,   3840,   5120,   7680,   10240,  15360,  20480,  30720,
+        40960,  61440,  81920,  122880, 163840, 245760, 327680, 491520
         };
 
         RnrTimerValues_t rnr_timer_counts;
         for (int i = 0; i < 32; i++) begin
-            rnr_timer_counts[i] = time2clk(time_values_ms[i], clock_period_ns);
+            rnr_timer_counts[i] = time2clk(time_values_us[i], clock_period_ns);
         end
         return rnr_timer_counts;
     endfunction
