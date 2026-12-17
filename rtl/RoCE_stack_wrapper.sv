@@ -1486,7 +1486,7 @@ module RoCE_stack_wrapper #(
 
 
             axis_async_fifo #(
-                .DEPTH       (2),
+                .DEPTH       (3),
                 .DATA_WIDTH  ((3+3+1)*8), // QPN PSN SYNDROME
                 .KEEP_ENABLE (0),
                 .ID_ENABLE   (0),
@@ -1523,7 +1523,7 @@ module RoCE_stack_wrapper #(
 
 
             axis_async_fifo #(
-                .DEPTH       (2),
+                .DEPTH       (3),
                 .DATA_WIDTH  (24+1+1+32+32+32+1),
                 .KEEP_ENABLE (0),
                 .ID_ENABLE   (0),
@@ -1560,14 +1560,14 @@ module RoCE_stack_wrapper #(
             );
 
             axis_async_fifo #(
-                .DEPTH       (2),
+                .DEPTH       (3),
                 .DATA_WIDTH  (3+32+24+24+24+24+32+64+32+1+1),
                 .KEEP_ENABLE (0),
                 .ID_ENABLE   (0),
                 .DEST_ENABLE (0),
                 .USER_ENABLE (0),
                 .LAST_ENABLE (0),
-                .RAM_PIPELINE(CLOCK_PERIOD < 3 ? 1 : 0) // roce stack freq greater than 333 MHz
+                .RAM_PIPELINE(ENABLE_TIMING_OUT_OPT_REGS ? 1 : CLOCK_PERIOD < 4 ? 1 : 0) // roce stack freq greater than 250 MHz
             ) cm_qp_async_fifo (
                 .s_clk(clk_stack),
                 .s_rst(rst_stack),

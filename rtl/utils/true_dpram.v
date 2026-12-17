@@ -52,7 +52,7 @@ module true_dpram #
     integer i;
     genvar m;
 
-    (*ram_style=STYLE*) reg [DATA_WIDTH-1:0] mem [SIZE-1:0];
+    (* ram_style=STYLE, ramstyle="no_rw_check" *) reg [DATA_WIDTH-1:0] mem [SIZE-1:0];
 
     initial begin
         for(i = 0; i < SIZE ; i = i + 1) begin

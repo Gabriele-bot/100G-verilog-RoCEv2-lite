@@ -5,7 +5,8 @@ package RoCE_params;
     function [31:0] time2clk;
         input integer time_value; // in us
         input real clock_period; // in ns
-        time2clk = $rtoi(time_value*1e6/clock_period);
+        //time2clk = $rtoi(time_value*1e3/clock_period);
+        time2clk = time_value*1e3/clock_period;
     endfunction
 
     function [31:0] freq2clk;
