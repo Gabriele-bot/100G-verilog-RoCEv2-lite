@@ -184,7 +184,7 @@ module RoCE_rtr_read_module #(
 
     import RoCE_params::*; // Imports RoCE parameters
     
-    localparam RnrTimerValues_t RNR_TIMER_VALUES = getRNRtimercounts(CLOCK_PERIOD);
+    localparam RnrTimerValues_t RNR_TIMER_VALUES = getRNRtimercounts(longint'(CLOCK_PERIOD*1e3));
 
     // BTH
     localparam RAM_OP_CODE_OFFSET   = 0;

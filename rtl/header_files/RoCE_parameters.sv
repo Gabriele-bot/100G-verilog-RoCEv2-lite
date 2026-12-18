@@ -3,10 +3,10 @@
 package RoCE_params;
 
     function [31:0] time2clk;
-        input integer time_value; // in us
-        input real clock_period; // in ns
+        input integer time_value_us; // in us
+        input integer clock_period_ps; // in ps
         //time2clk = $rtoi(time_value*1e3/clock_period);
-        time2clk = time_value*1e3/clock_period;
+        time2clk = time_value_us*1e6/clock_period_ps;
     endfunction
 
     function [31:0] freq2clk;
@@ -17,7 +17,9 @@ package RoCE_params;
 
     typedef logic [31:0] RnrTimerValues_t [0:31];
     
-    function automatic RnrTimerValues_t getRNRtimercounts(input real clock_period_ns);
+    function automatic RnrTimerValues_t getRNRtimercounts(
+        input integer clock_period_ps
+        );
 
         // These time values in milliseconds are fixed by the Infiniband specification.
         // Infiniband specification Vol 1 realeas 1.4 page 354
@@ -30,7 +32,7 @@ package RoCE_params;
 
         RnrTimerValues_t rnr_timer_counts;
         for (int i = 0; i < 32; i++) begin
-            rnr_timer_counts[i] = time2clk(time_values_us[i], clock_period_ns);
+            rnr_timer_counts[i] = time2clk(time_values_us[i], clock_period_ps);
         end
         return rnr_timer_counts;
     endfunction

@@ -38,8 +38,10 @@ LICENSE file in the root directory of this source tree.
      endgenerate
      
      function bit [CRC_WIDTH-1:0][DWIDTH+CRC_WIDTH-1:0] gen_unified_table();
-        static bit [CRC_WIDTH-1:0][DWIDTH+CRC_WIDTH-1:0] table_old = {CRC_WIDTH{{(DWIDTH+CRC_WIDTH){1'b0}}}};
-        static bit [CRC_WIDTH-1:0][DWIDTH+CRC_WIDTH-1:0] unified_table = {CRC_WIDTH{{(DWIDTH+CRC_WIDTH){1'b0}}}};
+        bit [CRC_WIDTH-1:0][DWIDTH+CRC_WIDTH-1:0] table_old;
+        bit [CRC_WIDTH-1:0][DWIDTH+CRC_WIDTH-1:0] unified_table;
+        table_old = {CRC_WIDTH{{(DWIDTH+CRC_WIDTH){1'b0}}}};
+        unified_table = {CRC_WIDTH{{(DWIDTH+CRC_WIDTH){1'b0}}}};
         for (int i = 0; i < CRC_WIDTH; i++)
             table_old[i][i] = 1'b1;
         for (int i = 0; i < DWIDTH; i++) begin
@@ -61,7 +63,7 @@ LICENSE file in the root directory of this source tree.
     function bit [CRC_WIDTH-1:0][CRC_WIDTH-1:0] gen_crc_table(
         input bit [CRC_WIDTH-1:0][DWIDTH+CRC_WIDTH-1:0] unified_table
     );
-        static bit [CRC_WIDTH-1:0][CRC_WIDTH-1:0] crc_table;
+        bit [CRC_WIDTH-1:0][CRC_WIDTH-1:0] crc_table;
         for (int i = 0; i < CRC_WIDTH; i++) begin
             for (int j = 0; j < CRC_WIDTH; j++)
                 crc_table[i][j] = unified_table[i][j];
@@ -72,7 +74,7 @@ LICENSE file in the root directory of this source tree.
     function bit [CRC_WIDTH-1:0][DWIDTH-1:0] gen_data_table(
         input bit [CRC_WIDTH-1:0][DWIDTH+CRC_WIDTH-1:0] unified_table
     );
-        static bit [CRC_WIDTH-1:0][DWIDTH-1:0] data_table;
+        bit [CRC_WIDTH-1:0][DWIDTH-1:0] data_table;
         for (int i = 0; i < CRC_WIDTH; i++) begin
             for (int j = 0; j < DWIDTH; j++)
                 data_table[i][j] = unified_table[i][j+CRC_WIDTH];
@@ -113,7 +115,7 @@ LICENSE file in the root directory of this source tree.
     function bit [PIPE_LVL:0][31:0] get_n_terms(
         input int divider_per_lvl
     );
-        static bit [PIPE_LVL:0][31:0] n_terms;
+        bit [PIPE_LVL:0][31:0] n_terms;
         n_terms[0] = DWIDTH;
         for (int i = 1; i <= PIPE_LVL; i++) begin
             n_terms[i] = (n_terms[i-1]-1)/divider_per_lvl+1;
@@ -126,8 +128,9 @@ LICENSE file in the root directory of this source tree.
         input int divider_per_lvl,
         input bit [PIPE_LVL:0][31:0] n_terms
     );
-        static bit [PIPE_LVL:0][CRC_WIDTH-1:0][(DWIDTH-1)/DIV_PER_LVL:0] branch_enable_table = {(PIPE_LVL+1){{CRC_WIDTH{{((DWIDTH-1)/DIV_PER_LVL+1){1'b0}}}}}};
+        bit [PIPE_LVL:0][CRC_WIDTH-1:0][(DWIDTH-1)/DIV_PER_LVL:0] branch_enable_table;
         int n_terms_int;
+        branch_enable_table = {(PIPE_LVL+1){{CRC_WIDTH{{((DWIDTH-1)/DIV_PER_LVL+1){1'b0}}}}}};
         if (PIPE_LVL != 0) begin
             n_terms_int = int'(n_terms[0]);
             for (int i = 0; i < CRC_WIDTH; i++) begin
@@ -158,8 +161,9 @@ LICENSE file in the root directory of this source tree.
     endfunction
     
     function bit [$clog2(DWIDTH/8)-1:0][CRC_WIDTH-1:0][CRC_WIDTH-1:0] get_revert_table();
-        static bit [CRC_WIDTH-1:0][CRC_WIDTH-1:0] table_old;
-        static bit [$clog2(DWIDTH/8)-1:0][CRC_WIDTH-1:0][CRC_WIDTH-1:0] revert_table = {$clog2(DWIDTH/8){{CRC_WIDTH{{CRC_WIDTH{1'b0}}}}}};
+        bit [CRC_WIDTH-1:0][CRC_WIDTH-1:0] table_old;
+        bit [$clog2(DWIDTH/8)-1:0][CRC_WIDTH-1:0][CRC_WIDTH-1:0] revert_table;
+        revert_table = {$clog2(DWIDTH/8){{CRC_WIDTH{{CRC_WIDTH{1'b0}}}}}};
         for (int i = 0; i < $clog2(DWIDTH/8); i++) begin
             table_old = {CRC_WIDTH{{CRC_WIDTH{1'b0}}}};
             for (int j = 0; j < CRC_WIDTH; j++) begin

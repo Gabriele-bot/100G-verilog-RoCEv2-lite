@@ -957,22 +957,22 @@ module RoCE_retransmission_module #(
             // check if qp needs to be stalled
             if ((s_wr_duplicate_table_psn - s_cpl_duplicate_table_psn) > psn_stall_thr_stop) begin
                 // wr pointer and cpl pointer diff too big, stall that QP
-                stall_qp_reg[round_robin_stall_check_slr[0]] = 1'b1;
+                stall_qp_reg[round_robin_stall_check_slr[0]] <= 1'b1;
             end else if (stall_qp_reg[round_robin_stall_check_slr[0]]) begin
                 if ((s_wr_duplicate_table_psn - s_cpl_duplicate_table_psn) <= psn_stall_thr_release) begin
                     // isteresis
-                    stall_qp_reg[round_robin_stall_check_slr[0]] = 1'b0;
+                    stall_qp_reg[round_robin_stall_check_slr[0]] <= 1'b0;
                 end else begin
-                    stall_qp_reg[round_robin_stall_check_slr[0]] = 1'b1;
+                    stall_qp_reg[round_robin_stall_check_slr[0]] <= 1'b1;
                 end
             end
 
             // check if qp needs to be throttled
             if ((s_wr_duplicate_table_psn - s_cpl_duplicate_table_psn) > psn_throttle_thr) begin
                 // wr pointer and cpl pointer diff too big, throttle that QP
-                throttle_qp_reg[round_robin_stall_check_slr[0]] = 1'b1;
+                throttle_qp_reg[round_robin_stall_check_slr[0]] <= 1'b1;
             end else begin
-                throttle_qp_reg[round_robin_stall_check_slr[0]] = 1'b0;
+                throttle_qp_reg[round_robin_stall_check_slr[0]] <= 1'b0;
             end
         end
     end

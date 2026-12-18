@@ -753,7 +753,8 @@ module RoCE_tx_engine_wrapper #(
 
     endgenerate
 
-
+     localparam RD_AXIS_DATAMOVER_FIFO_DEPTH = RETRANSMISSION_ADDR_BUFFER_WIDTH > 22 ? 8 :  RETRANSMISSION_ADDR_BUFFER_WIDTH - 13;
+      
 
     RoCE_retransmission_module #(
         .DATA_WIDTH                  (OUT_DATA_WIDTH),
@@ -765,7 +766,7 @@ module RoCE_tx_engine_wrapper #(
         .WR_CMD_FIFO_DEPTH           (4),
         .RD_CMD_FIFO_DEPTH           (4),
         .WR_AXIS_DATAMOVER_FIFO_DEPTH(0),
-        .RD_AXIS_DATAMOVER_FIFO_DEPTH(4*OUT_DATA_WIDTH/8),
+        .RD_AXIS_DATAMOVER_FIFO_DEPTH(RD_AXIS_DATAMOVER_FIFO_DEPTH*OUT_DATA_WIDTH/8),
         .OUTPUT_AXI_FIFO_DEPTH       (0),
         .CONST_PMTU_4096             (CONST_PMTU_4096),
         .USE_XILINX_XPM_SDPRAM       (USE_XILINX_XPM_SDPRAM)

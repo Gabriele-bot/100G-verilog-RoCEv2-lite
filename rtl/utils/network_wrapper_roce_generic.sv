@@ -599,8 +599,8 @@ module network_wrapper_roce_generic #(
         .DATA_WIDTH                (STACK_DATA_WIDTH),
         .ARP_CACHE_ADDR_WIDTH      (9),
         // 64-bit arithmetic: 30 s worth of cycles exceeds 32 bits above ~72 MHz (arp timer is 36 bits)
-        .ARP_REQUEST_RETRY_INTERVAL(longint'($rtoi(10**9/STACK_CLK_PERIOD))*2),
-        .ARP_REQUEST_TIMEOUT       (longint'($rtoi(10**9/STACK_CLK_PERIOD))*30),
+        .ARP_REQUEST_RETRY_INTERVAL(longint'((10**9/STACK_CLK_PERIOD))*2),
+        .ARP_REQUEST_TIMEOUT       (longint'((10**9/STACK_CLK_PERIOD))*30),
         .ENABLE_DOT1Q_HEADER       (0),
         .HEADER_CHECKSUM_PIPELINED (HEADER_CHECKSUM_PIPELINED),
         .IP_PAYLOAD_FIFO_CHECKSUM  (IP_PAYLOAD_FIFO_CHECKSUM),
