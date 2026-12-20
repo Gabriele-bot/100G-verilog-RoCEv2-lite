@@ -71,6 +71,7 @@ module udp_RoCE_connection_manager_rx #(
      * RoCE QP info
      */
     output wire        m_qp_info_valid,
+    input  wire        m_qp_info_ready,
     output wire [2 :0] m_qp_info_req_type,
     output wire        m_qp_info_ack_valid,
     output wire [2 :0] m_qp_info_ack_type,
@@ -219,7 +220,8 @@ module udp_RoCE_connection_manager_rx #(
         txmeta_n_transfers_next        = txmeta_n_transfers_reg;
         txmeta_frequency_next          = txmeta_frequency_reg;
 
-        m_qp_info_valid_next  = 1'b0;
+        // hold valid until the consumer accepts it (as arp_eth_rx m_frame_valid/m_frame_ready)
+        m_qp_info_valid_next  = m_qp_info_valid_reg && !m_qp_info_ready;
 
         case (state_reg)
             STATE_IDLE: begin
@@ -360,7 +362,7 @@ module udp_RoCE_connection_manager_rx #(
             end
             STATE_DROP: begin // drop if wrong IP addr or UDP port 
                 if (s_udp_payload_axis_tvalid && s_udp_payload_axis_tready && s_udp_payload_axis_tlast) begin
-                    s_udp_hdr_ready_next = 1'b1;
+                    s_udp_hdr_ready_next = !m_qp_info_valid_next;
                     s_udp_payload_axis_tready_next = 1'b0;
                     state_next = STATE_IDLE;
                 end else begin

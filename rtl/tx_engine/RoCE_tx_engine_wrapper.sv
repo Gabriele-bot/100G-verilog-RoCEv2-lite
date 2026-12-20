@@ -753,7 +753,7 @@ module RoCE_tx_engine_wrapper #(
 
     endgenerate
 
-     localparam RD_AXIS_DATAMOVER_FIFO_DEPTH = RETRANSMISSION_ADDR_BUFFER_WIDTH > 22 ? 8 :  RETRANSMISSION_ADDR_BUFFER_WIDTH - 13;
+     localparam RD_AXIS_DATAMOVER_FIFO_DEPTH = 0;
       
 
     RoCE_retransmission_module #(

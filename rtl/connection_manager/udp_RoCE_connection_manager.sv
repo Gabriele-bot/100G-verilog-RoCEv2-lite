@@ -154,6 +154,7 @@ module udp_RoCE_connection_manager #(
 
 
     wire        m_qp_info_valid;
+    wire        m_qp_info_ready;
     wire [2 :0] m_qp_info_req_type;
     wire        m_qp_info_ack_valid;
     wire [2 :0] m_qp_info_ack_type;
@@ -226,6 +227,7 @@ module udp_RoCE_connection_manager #(
 
     reg s_cm_next_qp_available_ready_reg, s_cm_next_qp_available_ready_next;
 
+    reg [$clog2(3*N_QUEUE_PAIRS+1):0] counter_next, counter_reg;
 
     wire busy_rx, busy_tx;
 
@@ -255,6 +257,7 @@ module udp_RoCE_connection_manager #(
         .s_udp_payload_axis_tuser(s_udp_payload_axis_tuser),
 
         .m_qp_info_valid    (m_qp_info_valid),
+        .m_qp_info_ready    (m_qp_info_ready),
         .m_qp_info_req_type (m_qp_info_req_type),
         .m_qp_info_ack_valid(m_qp_info_ack_valid),
         .m_qp_info_ack_type (m_qp_info_ack_type),
@@ -340,16 +343,22 @@ module udp_RoCE_connection_manager #(
     generate
         if (MODULE_DIRECTION == "Slave") begin
 
-            localparam [2:0]
-            STATE_IDLE       = 3'd0,
-            STATE_MODIFY_QP  = 3'd1,
-            STATE_SEND_ERROR = 3'd2;
+            localparam [3:0]
+            STATE_IDLE                = 4'd0,
+            STATE_MODIFY_QP           = 4'd1,
+            STATE_WAIT_READY          = 4'd2,
+            STATE_SEND_ERROR          = 4'd3,
+            STATE_WAIT_NEXT_QP_SESRCH = 4'd4;
 
-            reg [2:0] state_reg = STATE_IDLE, state_next;
+            reg [3:0] state_reg = STATE_IDLE, state_next;
+
+            assign m_qp_info_ready = state_reg==STATE_IDLE;
 
             always @* begin
 
                 s_cm_next_qp_available_ready_next = 1'b0;
+
+                counter_next = counter_reg;
 
                 qp_close_req_next = 1'b0;
 
@@ -570,16 +579,25 @@ module udp_RoCE_connection_manager #(
                                 s_cm_next_qp_available_ready_next = 1'b1; // pop only if open qp
                             end
                             if (cm_qp_status == 2'b00) begin
+                                qp_info_ack_type_next = ACK_ACK;
+
                                 qp_info_valid_next     = 1'b1;
                                 qp_info_ack_valid_next = 1'b1;
 
-                                qp_info_ack_type_next = ACK_ACK;
-                                state_next = STATE_IDLE;
+                                if (s_qp_info_ready) begin
+                                    if (cm_qp_req_type_reg == REQ_OPEN_QP) begin // pop the qpn from the available axis reg anyways, a new one will be extracted
+                                        state_next = STATE_WAIT_NEXT_QP_SESRCH;
+                                    end else begin
+                                        state_next = STATE_IDLE;
+                                    end
+                                end else begin
+                                    state_next = STATE_WAIT_READY;
+                                end
                             end else begin
                                 // Failed to open/modify, QP in the wrong state
 
-                                qp_info_valid_next     = 1'b0;
-                                qp_info_ack_valid_next = 1'b0;
+                                qp_info_valid_next     = 1'b1;
+                                qp_info_ack_valid_next = 1'b1;
 
                                 qp_info_ack_type_next = ACK_ERROR;
                                 state_next = STATE_SEND_ERROR;
@@ -589,10 +607,31 @@ module udp_RoCE_connection_manager #(
                         end
                     end
                     STATE_SEND_ERROR: begin
-                        qp_info_valid_next      = 1'b1;
-                        qp_info_ack_valid_next  = 1'b1;
-
-                        state_next = STATE_IDLE;
+                        if (s_qp_info_ready) begin
+                            state_next = STATE_IDLE;
+                        end else begin
+                            state_next = STATE_SEND_ERROR;
+                        end
+                    end
+                    STATE_WAIT_READY: begin
+                        if (s_qp_info_ready) begin
+                            if (cm_qp_req_type_reg == REQ_OPEN_QP) begin // pop the qpn from the available axis reg anyways, a new one will be extracted
+                                state_next = STATE_WAIT_NEXT_QP_SESRCH;
+                            end else begin
+                                state_next = STATE_IDLE;
+                            end
+                        end else begin
+                            state_next = STATE_WAIT_READY;
+                        end
+                    end
+                    STATE_WAIT_NEXT_QP_SESRCH: begin
+                        if (counter_reg >= 3*N_QUEUE_PAIRS) begin
+                            counter_next = 0;
+                            state_next = STATE_IDLE;
+                        end else begin
+                            counter_next = counter_reg + 1;
+                            state_next = STATE_WAIT_NEXT_QP_SESRCH;
+                        end
                     end
                 endcase
             end
@@ -622,6 +661,9 @@ module udp_RoCE_connection_manager #(
 
             reg [2:0] state_reg = STATE_IDLE, state_next;
 
+            // TODO modify this line
+            assign m_qp_info_ready = 1'b1;
+
             reg       cm_qp_master_req_valid_reg;
             reg [2:0] cm_qp_master_req_type_reg;
 
@@ -636,6 +678,8 @@ module udp_RoCE_connection_manager #(
             always @* begin
 
                 s_cm_next_qp_available_ready_next = 1'b0;
+
+                counter_next = counter_reg;
 
                 qp_close_req_next = 1'b0;
 
@@ -906,6 +950,8 @@ module udp_RoCE_connection_manager #(
 
             s_cm_next_qp_available_ready_reg <= 1'b0;
 
+            counter_reg <= 0;
+
             qp_close_req_reg <= 1'b0;
 
             qp_info_valid_reg     <= 1'b0;
@@ -940,6 +986,7 @@ module udp_RoCE_connection_manager #(
 
             s_cm_next_qp_available_ready_reg <= s_cm_next_qp_available_ready_next;
 
+            counter_reg <= counter_next;
 
             qp_close_req_reg <= qp_close_req_next;
 
