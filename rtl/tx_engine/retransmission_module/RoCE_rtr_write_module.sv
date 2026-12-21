@@ -410,84 +410,98 @@ module RoCE_rtr_write_module #(
             assign m_dma_write_axis_tlast     = s_roce_payload_axis_tlast;
             assign m_dma_write_axis_tuser     = s_roce_payload_axis_tuser;
         end
+
+        if (WR_CMD_FIFO_DEPTH > 0) begin
+            axis_fifo #(
+                .DEPTH       (WR_CMD_FIFO_DEPTH),
+                .DATA_WIDTH  (BUFFER_ADDR_WIDTH+13),
+                .KEEP_ENABLE (0),
+                .LAST_ENABLE (0),
+                .ID_ENABLE   (0),
+                .DEST_ENABLE (0),
+                .USER_ENABLE (0),
+                .RAM_PIPELINE(0)
+            ) dma_write_command_fifo (
+                .clk(clk),
+                .rst(rst),
+
+                // AXI input
+                .s_axis_tdata ({dma_write_desc_addr_reg,dma_write_desc_len_reg}),
+                .s_axis_tvalid(dma_write_desc_valid_reg),
+                .s_axis_tready(dma_write_desc_ready),
+                .s_axis_tuser (0),
+                .s_axis_tkeep (0),
+                .s_axis_tlast (0),
+                .s_axis_tid   (0),
+                .s_axis_tdest (0),
+
+                // AXI output
+                .m_axis_tdata ({m_axis_dma_write_desc_addr, m_axis_dma_write_desc_len}),
+                .m_axis_tvalid(m_axis_dma_write_desc_valid),
+                .m_axis_tready(m_axis_dma_write_desc_ready),
+
+                // Status
+                .status_overflow  (),
+                .status_bad_frame (),
+                .status_good_frame()
+            );
+
+            // two write table entries here
+            // 1) Used to monitor the Buffer occupancy, it doesn't wait for status valid before write the write pointer --  with monitor in the name
+            // 2) Used to decide if the read can happen, this one waits fot the dma write status before updateing the pointer, avoid read of memory region 
+            //    that is not properly written yet -- the other one
+            axis_fifo #(
+                .DEPTH       (WR_CMD_FIFO_DEPTH),
+                .DATA_WIDTH  (MAX_QPS_WIDTH+24), // qpn and psn
+                .KEEP_ENABLE (0),
+                .LAST_ENABLE (0),
+                .ID_ENABLE   (0),
+                .DEST_ENABLE (0),
+                .USER_ENABLE (0),
+                .RAM_PIPELINE(0)
+            ) write_table_entry_fifo (
+                .clk(clk),
+                .rst(rst),
+
+                // AXI input
+                .s_axis_tdata ({wr_table_qpn_reg, wr_table_psn_reg}),
+                .s_axis_tvalid(wr_table_valid_reg),
+                .s_axis_tready(wr_table_fifo_ready),
+                .s_axis_tuser (0),
+                .s_axis_tkeep (0),
+                .s_axis_tlast (0),
+                .s_axis_tid   (0),
+                .s_axis_tdest (0),
+
+                // AXI output
+                .m_axis_tdata ({wr_table_fifo_out_qpn, wr_table_fifo_out_psn}),
+                .m_axis_tvalid(wr_table_fifo_out_valid),
+                .m_axis_tready(s_axis_dma_write_desc_status_valid),
+
+                // Status
+                .status_overflow  (),
+                .status_bad_frame (),
+                .status_good_frame()
+            );
+        end else begin
+            assign m_axis_dma_write_desc_addr  = dma_write_desc_addr_reg;
+            assign m_axis_dma_write_desc_len   = dma_write_desc_len_reg;
+            assign m_axis_dma_write_desc_valid = dma_write_desc_valid_reg;
+            assign dma_write_desc_ready       = m_axis_dma_write_desc_ready;
+
+            assign wr_table_fifo_out_qpn   = wr_table_qpn_reg;
+            assign wr_table_fifo_out_psn   = wr_table_psn_reg;
+            assign wr_table_fifo_out_valid = wr_table_valid_reg;
+            assign wr_table_fifo_ready     = s_axis_dma_write_desc_status_valid;
+        end
     endgenerate
 
-    axis_fifo #(
-        .DEPTH       (WR_CMD_FIFO_DEPTH),
-        .DATA_WIDTH  (BUFFER_ADDR_WIDTH+13),
-        .KEEP_ENABLE (0),
-        .LAST_ENABLE (0),
-        .ID_ENABLE   (0),
-        .DEST_ENABLE (0),
-        .USER_ENABLE (0),
-        .RAM_PIPELINE(0)
-    ) dma_write_command_fifo (
-        .clk(clk),
-        .rst(rst),
 
-        // AXI input
-        .s_axis_tdata ({dma_write_desc_addr_reg,dma_write_desc_len_reg}),
-        .s_axis_tvalid(dma_write_desc_valid_reg),
-        .s_axis_tready(dma_write_desc_ready),
-        .s_axis_tuser (0),
-        .s_axis_tkeep (0),
-        .s_axis_tlast (0),
-        .s_axis_tid   (0),
-        .s_axis_tdest (0),
-
-        // AXI output
-        .m_axis_tdata ({m_axis_dma_write_desc_addr, m_axis_dma_write_desc_len}),
-        .m_axis_tvalid(m_axis_dma_write_desc_valid),
-        .m_axis_tready(m_axis_dma_write_desc_ready),
-
-        // Status
-        .status_overflow  (),
-        .status_bad_frame (),
-        .status_good_frame()
-    );
-
-    // two write table entries here
-    // 1) Used to monitor the Buffer occupancy, it doesn't wait for status valid before write the write pointer --  with monitor in the name
-    // 2) Used to decide if the read can happen, this one waits fot the dma write status before updateing the pointer, avoid read of memory region 
-    //    that is not properly written yet -- the other one
-    axis_fifo #(
-        .DEPTH       (WR_CMD_FIFO_DEPTH),
-        .DATA_WIDTH  (MAX_QPS_WIDTH+24), // qpn and psn
-        .KEEP_ENABLE (0),
-        .LAST_ENABLE (0),
-        .ID_ENABLE   (0),
-        .DEST_ENABLE (0),
-        .USER_ENABLE (0),
-        .RAM_PIPELINE(0)
-    ) write_table_entry_fifo (
-        .clk(clk),
-        .rst(rst),
-
-        // AXI input
-        .s_axis_tdata ({wr_table_qpn_reg, wr_table_psn_reg}),
-        .s_axis_tvalid(wr_table_valid_reg),
-        .s_axis_tready(wr_table_fifo_ready),
-        .s_axis_tuser (0),
-        .s_axis_tkeep (0),
-        .s_axis_tlast (0),
-        .s_axis_tid   (0),
-        .s_axis_tdest (0),
-
-        // AXI output
-        .m_axis_tdata ({wr_table_fifo_out_qpn, wr_table_fifo_out_psn}),
-        .m_axis_tvalid(wr_table_fifo_out_valid),
-        .m_axis_tready(s_axis_dma_write_desc_status_valid),
-
-        // Status
-        .status_overflow  (),
-        .status_bad_frame (),
-        .status_good_frame()
-    );
 
     assign s_roce_bth_ready   = s_roce_bth_ready_reg;
     assign s_roce_reth_ready  = s_roce_bth_ready_reg;
     assign s_roce_immdh_ready = s_roce_bth_ready_reg;
-    
+
     assign m_wr_table_we  = m_wr_table_valid_reg;
     assign m_wr_table_qpn = m_wr_table_qpn_reg;
     assign m_wr_table_psn = m_wr_table_psn_reg;
