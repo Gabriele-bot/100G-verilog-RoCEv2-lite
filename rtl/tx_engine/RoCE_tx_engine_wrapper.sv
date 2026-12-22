@@ -455,7 +455,7 @@ module RoCE_tx_engine_wrapper #(
             wire udp_hdr_t roce_arb_udp_temp;
 
 
-            
+
 
             wire rst_tx_engine = cm_qp_valid && cm_qp_loc_qpn == (BASE_LOC_QPN+i) && cm_qp_req_type == REQ_OPEN_QP;
 
@@ -753,8 +753,8 @@ module RoCE_tx_engine_wrapper #(
 
     endgenerate
 
-     localparam RD_AXIS_DATAMOVER_FIFO_DEPTH = 0;
-      
+    localparam RD_AXIS_DATAMOVER_FIFO_DEPTH_WORDS = 4;
+    localparam WR_AXIS_DATAMOVER_FIFO_DEPTH_WORDS = 0;
 
     RoCE_retransmission_module #(
         .DATA_WIDTH                  (OUT_DATA_WIDTH),
@@ -763,10 +763,10 @@ module RoCE_tx_engine_wrapper #(
         .MAX_QPS                     (N_QUEUE_PAIRS),
         .EN_DCQCN_LOGIC              (EN_DCQCN_LOGIC),
         .CLOCK_PERIOD                (CLOCK_PERIOD),
-        .WR_CMD_FIFO_DEPTH           (0),
+        .WR_CMD_FIFO_DEPTH           (4),
         .RD_CMD_FIFO_DEPTH           (4),
-        .WR_AXIS_DATAMOVER_FIFO_DEPTH(0*OUT_DATA_WIDTH/8),
-        .RD_AXIS_DATAMOVER_FIFO_DEPTH(0*OUT_DATA_WIDTH/8),
+        .WR_AXIS_DATAMOVER_FIFO_DEPTH(WR_AXIS_DATAMOVER_FIFO_DEPTH_WORDS*OUT_DATA_WIDTH/8),
+        .RD_AXIS_DATAMOVER_FIFO_DEPTH(RD_AXIS_DATAMOVER_FIFO_DEPTH_WORDS*OUT_DATA_WIDTH/8),
         .OUTPUT_AXI_FIFO_DEPTH       (0),
         .CONST_PMTU_4096             (CONST_PMTU_4096),
         .USE_XILINX_XPM_SDPRAM       (USE_XILINX_XPM_SDPRAM)
